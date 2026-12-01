@@ -118,5 +118,24 @@ class WebE2ETests(unittest.TestCase):
             validate_webhook_url("wecom", "https://169.254.169.254/latest/meta-data")
 
 
+
+    def test_seo_robots_sitemap_and_meta(self):
+        code, hdrs, raw = self.req("GET", "/robots.txt")
+        self.assertEqual(code, 200)
+        self.assertIn(b"Sitemap:", raw)
+        self.assertIn(b"Disallow: /ping/", raw)
+
+        code, hdrs, raw = self.req("GET", "/sitemap.xml")
+        self.assertEqual(code, 200)
+        self.assertIn("application/xml", hdrs.get("Content-Type", ""))
+        self.assertIn(b"<urlset", raw)
+
+        code, _, raw = self.req("GET", "/")
+        self.assertEqual(code, 200)
+        self.assertIn(b'rel="canonical"', raw)
+        self.assertIn(b'property="og:title"', raw)
+        self.assertIn(b'application/ld+json', raw)
+
+
 if __name__ == "__main__":
     unittest.main()

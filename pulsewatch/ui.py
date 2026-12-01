@@ -13,7 +13,16 @@ def render_index(base_url: str, version: str) -> str:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PulseWatch · StackPulse Lab — Cron/systemd 体检与定时任务心跳监控</title>
-<meta name="description" content="免费在线 Cron / systemd OnCalendar 与 DST 夏令时陷阱体检器，以及零依赖定时任务心跳监控。">
+<meta name="description" content="Free online Cron &amp; systemd OnCalendar DST trap checker + zero-dependency Dead Man&#39;s Switch heartbeat monitor (Feishu/WeCom/DingTalk alerts, SVG badges).">
+<link rel="canonical" href="{safe_base}/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PulseWatch — Online Cron / systemd DST Checker &amp; Heartbeat Monitor">
+<meta property="og:description" content="Check cron expressions, systemd OnCalendar schedules, DST gaps/overlaps, and monitor production jobs with zero-dependency Dead Man&#39;s Switch heartbeats.">
+<meta property="og:url" content="{safe_base}/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="PulseWatch — Cron / systemd DST Checker &amp; Heartbeat Monitor">
+<meta name="twitter:description" content="Zero-login online Cron &amp; systemd OnCalendar DST trap checker + Dead Man&#39;s Switch heartbeat monitoring by StackPulse Lab.">
+<script type="application/ld+json">{{"@context":"https://schema.org","@type":"SoftwareApplication","name":"PulseWatch","applicationCategory":"DeveloperApplication","operatingSystem":"Web, Linux","url":"{safe_base}/","offers":{{"@type":"Offer","price":"0","priceCurrency":"CNY"}}}}</script>
 <style>
 :root {{ --bg:#0b1020; --card:#121a2f; --card2:#18233f; --border:#243354; --text:#e6edf7; --muted:#93a4c3; --accent:#38bdf8; --accent2:#22c55e; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }}
 * {{ box-sizing:border-box; }}

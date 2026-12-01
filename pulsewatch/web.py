@@ -295,6 +295,25 @@ def _make_handler(app: PulseWatchApp):
             if path == "/healthz":
                 self._send_json(200, {"ok": True, "version": __version__, "uptime_s": int(time.time() - app.started_at)})
                 return
+            if path == "/robots.txt":
+                robots = (
+                    "User-agent: *\n"
+                    "Allow: /\n"
+                    "Disallow: /api/\n"
+                    "Disallow: /ping/\n"
+                    f"Sitemap: {app.base_url}/sitemap.xml\n"
+                ).encode("utf-8")
+                self._send_bytes(200, "text/plain; charset=utf-8", robots, cache="public, max-age=3600")
+                return
+            if path == "/sitemap.xml":
+                sitemap = (
+                    '<?xml version="1.0" encoding="UTF-8"?>\n'
+                    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                    f"  <url><loc>{html.escape(app.base_url)}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>\n"
+                    "</urlset>\n"
+                ).encode("utf-8")
+                self._send_bytes(200, "application/xml; charset=utf-8", sitemap, cache="public, max-age=3600")
+                return
             if path.startswith("/ping/"):
                 self._handle_ping(path[len("/ping/"):])
                 return
