@@ -13,3 +13,6 @@ data/
 *.db-shm
 .env
 .env.*
+.env.local
+.env.*.local
+*.pem
