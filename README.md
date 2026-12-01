@@ -1,5 +1,7 @@
 # PulseWatch（脉冲守望）— 定时任务心跳监控
 
+> **Live instance / 在线体验**：<https://hook.kogasa.xyz>（免费在线 Cron/systemd + DST 体检 & 定时任务心跳监控）
+
 > 给 cron / systemd timer / CI 任务加一条「死了会叫你」的心跳线。
 > 零第三方依赖：Python 标准库 `sqlite3` + `hmac`，可离线自托管。
 

@@ -1,0 +1,178 @@
+"""Self-contained bilingual HTML UI for PulseWatch (zero external CDN)."""
+
+from __future__ import annotations
+import html
+
+
+def render_index(base_url: str, version: str) -> str:
+    safe_base = html.escape(base_url.rstrip("/"))
+    safe_ver = html.escape(version)
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PulseWatch · StackPulse Lab — Cron/systemd 体检与定时任务心跳监控</title>
+<meta name="description" content="免费在线 Cron / systemd OnCalendar 与 DST 夏令时陷阱体检器，以及零依赖定时任务心跳监控。">
+<style>
+:root {{ --bg:#0b1020; --card:#121a2f; --card2:#18233f; --border:#243354; --text:#e6edf7; --muted:#93a4c3; --accent:#38bdf8; --accent2:#22c55e; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }}
+* {{ box-sizing:border-box; }}
+body {{ margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif; line-height:1.6; }}
+a {{ color:var(--accent); text-decoration:none; }} a:hover {{ text-decoration:underline; }}
+.wrap {{ max-width:1000px; margin:0 auto; padding:20px 16px 56px; }}
+header {{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:10px 0 20px; border-bottom:1px solid var(--border); }}
+.brand {{ display:flex; align-items:center; gap:10px; }}
+.dot {{ width:11px; height:11px; border-radius:50%; background:var(--accent2); box-shadow:0 0 10px var(--accent2); }}
+.brand h1 {{ margin:0; font-size:20px; }}
+.sub,.muted {{ color:var(--muted); font-size:13px; }}
+.nav,.row {{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }}
+.row {{ align-items:flex-end; }}
+.btn {{ display:inline-flex; align-items:center; padding:8px 13px; border-radius:8px; border:1px solid var(--border); background:var(--card2); color:var(--text); cursor:pointer; font-size:13px; font-weight:500; }}
+.btn:hover {{ border-color:var(--accent); }}
+.btn-primary {{ background:#0284c7; border-color:#0ea5e9; color:#fff; }}
+.btn-danger {{ background:rgba(239,68,68,.12); border-color:rgba(239,68,68,.4); color:#fca5a5; }}
+.tabs {{ display:flex; gap:8px; margin:18px 0 14px; flex-wrap:wrap; }}
+.tab {{ padding:9px 15px; border-radius:9px; border:1px solid var(--border); background:var(--card); color:var(--muted); cursor:pointer; font-weight:600; font-size:14px; }}
+.tab.active {{ background:#0c4a6e; border-color:var(--accent); color:#fff; }}
+.panel {{ display:none; }} .panel.active {{ display:block; }}
+.card {{ background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; margin-bottom:16px; }}
+.card h2 {{ margin:0 0 8px; font-size:17px; }}
+.grid2 {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; }}
+label {{ display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }}
+input,select {{ width:100%; padding:9px 11px; border-radius:8px; border:1px solid var(--border); background:#0b1224; color:var(--text); font-size:14px; }}
+input.mono {{ font-family:var(--mono); }}
+.field {{ flex:1 1 180px; min-width:140px; }}
+.out {{ background:#070c18; border:1px solid var(--border); border-radius:10px; padding:14px; margin-top:12px; font-family:var(--mono); font-size:13px; white-space:pre-wrap; word-break:break-word; }}
+.pill {{ display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:600; }}
+.pill-up {{ background:rgba(34,197,94,.16); color:#86efac; }} .pill-new {{ background:rgba(56,189,248,.16); color:#7dd3fc; }}
+.pill-late {{ background:rgba(245,158,11,.18); color:#fcd34d; }} .pill-down {{ background:rgba(239,68,68,.2); color:#fca5a5; }} .pill-paused {{ background:rgba(148,163,184,.18); color:#cbd5e1; }}
+.mon-item {{ border:1px solid var(--border); background:#0d1528; border-radius:10px; padding:14px; margin-top:10px; }}
+.mon-head {{ display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }}
+.codebox {{ display:flex; gap:8px; align-items:center; margin-top:8px; background:#070c18; border:1px solid var(--border); padding:8px 10px; border-radius:8px; font-family:var(--mono); font-size:12px; overflow-x:auto; }}
+.codebox code {{ flex:1; white-space:nowrap; }}
+.warn-box {{ background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.35); color:#fde68a; padding:10px 12px; border-radius:8px; margin-top:10px; font-size:13px; }}
+.ok-box {{ background:rgba(34,197,94,.12); border:1px solid rgba(34,197,94,.35); color:#bbf7d0; padding:10px 12px; border-radius:8px; margin-top:10px; font-size:13px; }}
+.err-box {{ background:rgba(239,68,68,.12); border:1px solid rgba(239,68,68,.4); color:#fecaca; padding:10px 12px; border-radius:8px; margin-top:10px; font-size:13px; }}
+.price-card {{ border:1px solid var(--border); border-radius:10px; padding:16px; background:#0d1528; }}
+.price-card.pro {{ border-color:var(--accent); background:linear-gradient(180deg,rgba(14,165,233,.1),rgba(13,21,40,1)); }}
+.price-num {{ font-size:24px; font-weight:700; margin:6px 0; }}
+footer {{ margin-top:24px; padding-top:14px; border-top:1px solid var(--border); color:var(--muted); font-size:12px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; }}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><span class="dot"></span><div><h1>PulseWatch <span class="sub">by StackPulse Lab · v{safe_ver}</span></h1><div class="sub" data-i18n="tagline">Cron / systemd 免费在线体检 + 零依赖定时任务心跳监控（Dead Man&#39;s Switch）</div></div></div>
+    <div class="nav"><a class="btn" href="https://github.com/stackpulse-lab/pulsewatch" target="_blank" rel="noopener">GitHub</a><a class="btn" href="https://github.com/stackpulse-lab" target="_blank" rel="noopener" data-i18n="more_tools">更多工具</a><button class="btn" id="langBtn" type="button">EN / 中文</button></div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="checker" data-i18n="tab_checker">1. 免费 Cron / systemd 体检</button>
+    <button class="tab" data-tab="console" data-i18n="tab_console">2. 心跳监控控制台</button>
+    <button class="tab" data-tab="pricing" data-i18n="tab_pricing">3. 方案与定价（免费 / Pro）</button>
+  </div>
+
+  <section id="tab-checker" class="panel active">
+    <div class="card">
+      <h2 data-i18n="chk_title">在线 Cron &amp; systemd OnCalendar + 夏令时（DST）陷阱体检</h2>
+      <p class="muted" data-i18n="chk_desc">免登录即用，由开源零依赖引擎 <code>cronpulse-cli</code> 驱动：解释表达式、预览未来触发时间、拦截永不触发与 Quartz 专有方言。</p>
+      <div class="row">
+        <div class="field" style="flex:0 0 150px;"><label data-i18n="chk_kind">语法类型</label><select id="chkKind"><option value="cron">Cron (5-field)</option><option value="systemd">systemd OnCalendar</option></select></div>
+        <div class="field" style="flex:2 1 240px;"><label data-i18n="chk_expr">表达式</label><input id="chkExpr" class="mono" value="0 2 * * *"></div>
+        <div class="field" style="flex:1 1 170px;"><label data-i18n="chk_tz">时区 (IANA)</label><input id="chkTz" class="mono" value="Asia/Shanghai" list="tzList"><datalist id="tzList"><option value="Asia/Shanghai"></option><option value="UTC"></option><option value="America/New_York"></option><option value="Europe/Berlin"></option><option value="Asia/Tokyo"></option></datalist></div>
+        <button class="btn btn-primary" id="chkRunBtn" type="button" data-i18n="chk_btn">立即体检</button>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn" type="button" onclick="presetCron('cron','0 2 * * *','America/New_York')">DST 陷阱 (NY 02:00)</button>
+        <button class="btn" type="button" onclick="presetCron('cron','0 0 30 2 *','Asia/Shanghai')">永不触发 (2月30日)</button>
+        <button class="btn" type="button" onclick="presetCron('cron','0 0 15W * *','Asia/Shanghai')">Quartz 专有 (15W)</button>
+        <button class="btn" type="button" onclick="presetCron('systemd','*-*-* 01,06,21:00:00','Asia/Shanghai')">systemd 低谷定时</button>
+      </div>
+      <div id="chkResult" class="out" style="display:none;"></div>
+      <p class="muted" style="margin-top:12px;">离线 CLI：<code>pip install cronpulse-cli</code> · 密钥防泄露：<code>pip install leakpulse</code> · 端口体检：<code>pip install portpulse-cli</code></p>
+    </div>
+  </section>
+
+  <section id="tab-console" class="panel">
+    <div id="authCard" class="card">
+      <h2 data-i18n="auth_title">创建或恢复你的心跳监控工作区</h2>
+      <p class="muted" data-i18n="auth_desc">无需密码：输入邮箱生成专属工作区密钥（<code>pwk_...</code>），免费享 3 个监控位；老用户粘贴密钥即可恢复。</p>
+      <div class="grid2">
+        <div><label data-i18n="auth_new">新工作区（输入邮箱）</label><div class="row"><div class="field"><input id="regEmail" type="email" placeholder="you@example.com"></div><button class="btn btn-primary" id="regBtn" type="button" data-i18n="auth_create">一键创建</button></div></div>
+        <div><label data-i18n="auth_restore">已有工作区密钥（pwk_...）</label><div class="row"><div class="field"><input id="loginKey" class="mono" placeholder="pwk_..."></div><button class="btn" id="loginBtn" type="button" data-i18n="auth_login">恢复会话</button></div></div>
+      </div>
+      <div id="authMsg"></div>
+    </div>
+
+    <div id="dashWrap" style="display:none;">
+      <div class="card">
+        <div class="mon-head"><div><h2 style="margin:0;"><span id="dashEmail"></span> · <span class="pill pill-new" id="dashPlan">FREE</span></h2><div class="muted" id="dashQuota"></div></div><div class="nav"><button class="btn" id="refreshBtn" type="button">刷新状态</button><button class="btn btn-danger" id="logoutBtn" type="button">退出</button></div></div>
+        <div id="newKeyBanner" class="warn-box" style="display:none;"></div>
+      </div>
+      <div class="card">
+        <h2>新建定时任务心跳监控</h2>
+        <div class="row">
+          <div class="field"><label>任务名称</label><input id="monName" placeholder="nightly-db-backup"></div>
+          <div class="field" style="flex:0 0 150px;"><label>周期（秒）</label><input id="monPeriod" type="number" value="3600" min="60" max="86400"></div>
+          <div class="field" style="flex:0 0 150px;"><label>宽限（秒）</label><input id="monGrace" type="number" value="300" min="0" max="86400"></div>
+          <button class="btn btn-primary" id="createMonBtn" type="button">添加监控</button>
+        </div>
+        <div id="monMsg"></div>
+        <div id="monList" style="margin-top:12px;"></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h2>告警通道（飞书 / 企微 / 钉钉）</h2>
+          <p class="muted">仅允许官方 HTTPS Webhook 域名，丢失与恢复各推一次。</p>
+          <div class="row">
+            <div class="field" style="flex:0 0 120px;"><label>类型</label><select id="chanKind"><option value="feishu">飞书</option><option value="wecom">企业微信</option><option value="dingtalk">钉钉</option></select></div>
+            <div class="field"><label>Webhook URL (HTTPS)</label><input id="chanUrl" class="mono" placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..."></div>
+          </div>
+          <div class="row" style="margin-top:8px;"><div class="field"><label>钉钉加签密钥（可选）</label><input id="chanSecret" class="mono" placeholder="SEC..."></div><button class="btn btn-primary" id="addChanBtn" type="button">保存通道</button></div>
+          <div id="chanMsg"></div><div id="chanList" style="margin-top:10px;"></div>
+        </div>
+        <div class="card">
+          <h2>激活 PulseWatch Pro</h2>
+          <p class="muted">输入 <code>pw1....</code> 离线激活码立即解锁 50 个监控位。支持 <a href="https://afdian.com/a/stackpulse-lab" target="_blank" rel="noopener">爱发电</a> 或 <a href="https://github.com/stackpulse-lab/stackpulse-lab/issues" target="_blank" rel="noopener">GitHub Issue</a> 申请。</p>
+          <div class="row"><div class="field"><input id="licKey" class="mono" placeholder="pw1...."></div><button class="btn btn-primary" id="licBtn" type="button">激活 Pro</button></div>
+          <div id="licMsg"></div>
+          <h3 style="font-size:14px;margin:14px 0 6px;">最近告警</h3><div id="alertList" class="muted">暂无告警记录</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-pricing" class="panel">
+    <div class="grid2">
+      <div class="price-card"><h3>Free · 免费版</h3><div class="price-num">0 CNY</div><ul class="muted"><li>无限次在线 Cron / systemd + DST 体检</li><li>3 个定时任务心跳监控位</li><li>飞书 / 企业微信 / 钉钉 Webhook 告警</li><li>实时 SVG 状态徽章 + MIT 核心开源</li></ul></div>
+      <div class="price-card pro"><h3>Pro · 个人 / 小团队版</h3><div class="price-num">9.9 CNY / 月 · 49 CNY / 年</div><ul class="muted"><li><strong>50 个</strong>定时任务心跳监控位</li><li>离线签名激活码，支持托管或自部署</li><li>附 LeakPulse + CronPulse CI 巡检模板</li><li>优先 Issue 响应与规则定制支持</li></ul><div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;"><a class="btn btn-primary" href="https://afdian.com/a/stackpulse-lab" target="_blank" rel="noopener">爱发电获取 Pro</a><a class="btn" href="https://github.com/stackpulse-lab/stackpulse-lab/tree/main/offers/ci-secrets-cron-health" target="_blank" rel="noopener">团队体检交付包</a></div></div>
+    </div>
+  </section>
+
+  <footer><span>© 2026 StackPulse Lab · 栈脉工坊</span><span><code>{safe_base}/ping/&lt;token&gt;</code> · <a href="/healthz">/healthz</a></span></footer>
+</div>
+<script>
+let lang="zh";const I18N={{en:{{tagline:"Free Cron / systemd DST checker + zero-dependency Dead Man's Switch heartbeat monitor",more_tools:"More Tools",tab_checker:"1. Free Cron / systemd Checker",tab_console:"2. Heartbeat Console",tab_pricing:"3. Free & Pro Pricing",chk_title:"Online Cron & systemd OnCalendar + DST Trap Checker",chk_desc:"No login required. Powered by cronpulse-cli: explain schedules, preview runs, catch never-firing dates and Quartz errors.",chk_kind:"Dialect",chk_expr:"Expression",chk_tz:"Timezone (IANA)",chk_btn:"Check Schedule",auth_title:"Create or Restore Workspace",auth_desc:"Enter email to mint a workspace key (pwk_...) with 3 free monitors, or paste your key to resume.",auth_new:"New workspace (email)",auth_create:"Create Free",auth_restore:"Existing key",auth_login:"Restore"}}}};
+const ORIG={{}};document.querySelectorAll("[data-i18n]").forEach(e=>ORIG[e.dataset.i18n]=e.innerHTML);
+document.getElementById("langBtn").onclick=()=>{{lang=lang==="zh"?"en":"zh";document.querySelectorAll("[data-i18n]").forEach(e=>{{const k=e.dataset.i18n;e.innerHTML=lang==="en"&&I18N.en[k]?I18N.en[k]:ORIG[k];}});}};
+document.querySelectorAll(".tab").forEach(b=>{{b.onclick=()=>{{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".panel").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById("tab-"+b.dataset.tab).classList.add("active");if(b.dataset.tab==="console")loadDashboard();}};}});
+async function api(p,o={{}}){{const r=await fetch(p,Object.assign({{headers:{{"Content-Type":"application/json"}}}},o));return{{status:r.status,data:await r.json().catch(()=>({{ok:false,error:"Invalid JSON"}}))}};}}
+function presetCron(k,e,t){{document.getElementById("chkKind").value=k;document.getElementById("chkExpr").value=e;document.getElementById("chkTz").value=t;runCronCheck();}}
+async function runCronCheck(){{const box=document.getElementById("chkResult");box.style.display="block";box.textContent="Checking...";const{{data}}=await api("/api/cron-check",{{method:"POST",body:JSON.stringify({{kind:document.getElementById("chkKind").value,expr:document.getElementById("chkExpr").value,tz:document.getElementById("chkTz").value,count:5}})}});if(!data.ok){{box.textContent="ERROR ("+(data.error_kind||"invalid")+"): "+data.error;return;}}let out="OK: "+data.explanation+"\\nTimezone: "+data.timezone+"\\n";out+=!data.fires?("NEVER FIRES: "+data.check_note+"\\n"):("\\nNext "+data.runs.length+" runs:\\n"+data.runs.map((r,i)=>"  "+(i+1)+". "+r).join("\\n")+"\\n");if(data.dst_warnings&&data.dst_warnings.length)out+="\\nDST notes:\\n"+data.dst_warnings.map(w=>"  - "+w).join("\\n");box.textContent=out;}}
+document.getElementById("chkRunBtn").onclick=runCronCheck;
+function esc(s){{return String(s||"").replace(/[&<>"]/g,c=>({{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}})[c]);}}
+function showMsg(i,ok,t){{document.getElementById(i).innerHTML=t?`<div class="${{ok?"ok-box":"err-box"}}">${{esc(t)}}</div>`:"";}}
+function copyText(t,b){{navigator.clipboard.writeText(t).then(()=>{{const o=b.textContent;b.textContent="已复制";setTimeout(()=>b.textContent=o,1200);}});}}
+async function loadDashboard(){{const{{status,data}}=await api("/api/dashboard");if(status===401||!data.ok){{document.getElementById("authCard").style.display="block";document.getElementById("dashWrap").style.display="none";return;}}document.getElementById("authCard").style.display="none";document.getElementById("dashWrap").style.display="block";document.getElementById("dashEmail").textContent=data.email;document.getElementById("dashPlan").textContent=data.plan.toUpperCase();document.getElementById("dashQuota").textContent=`监控位：${{data.used}} / ${{data.limit}}`;document.getElementById("monList").innerHTML=!data.monitors.length?`<p class="muted">暂无监控任务</p>`:data.monitors.map(m=>`<div class="mon-item"><div class="mon-head"><div><strong>${{esc(m.name)}}</strong> <span class="pill pill-${{esc(m.state)}}">${{esc(m.state.toUpperCase())}}</span> <span class="muted">${{m.period_seconds}}s + ${{m.grace_seconds}}s</span></div><div class="nav"><img src="${{esc(m.badge_url)}}" alt="badge" style="height:20px;"><button class="btn" onclick="pingNow('${{esc(m.token)}}')">Ping</button><button class="btn" onclick="togglePause(${{m.id}},${{m.paused?"false":"true"}})">${{m.paused?"恢复":"暂停"}}</button><button class="btn btn-danger" onclick="delMon(${{m.id}})">删除</button></div></div><div class="codebox"><code>${{esc(m.curl_cmd)}}</code><button class="btn" onclick="copyText(this.previousElementSibling.textContent,this)">复制</button></div></div>`).join("");document.getElementById("chanList").innerHTML=!data.channels.length?`<p class="muted">未配置 Webhook</p>`:data.channels.map(c=>`<div class="mon-head" style="padding:6px 0;border-bottom:1px solid var(--border);"><span><strong>${{esc(c.kind)}}</strong> · <code>${{esc(c.target_masked)}}</code></span><button class="btn btn-danger" onclick="delChan(${{c.id}})">移除</button></div>`).join("");document.getElementById("alertList").innerHTML=!data.alerts.length?"暂无告警记录":data.alerts.slice(0,8).map(a=>`<div style="font-size:12px;padding:4px 0;border-bottom:1px solid var(--border);">${{esc(a.kind.toUpperCase())}} · ${{esc(a.monitor_name)}} · ${{esc(a.channel)}} · ${{a.ok?"OK":esc(a.error||"ERR")}}</div>`).join("");}}
+document.getElementById("regBtn").onclick=async()=>{{const{{data}}=await api("/api/workspaces",{{method:"POST",body:JSON.stringify({{email:document.getElementById("regEmail").value.trim()}})}});if(!data.ok)return showMsg("authMsg",false,data.error);const b=document.getElementById("newKeyBanner");b.style.display="block";b.innerHTML=`请妥善保存工作区密钥（仅显示一次）：<code>${{esc(data.workspace_key)}}</code>`;loadDashboard();}};
+document.getElementById("loginBtn").onclick=async()=>{{const{{data}}=await api("/api/login",{{method:"POST",body:JSON.stringify({{workspace_key:document.getElementById("loginKey").value.trim()}})}});if(!data.ok)return showMsg("authMsg",false,data.error);showMsg("authMsg",true,"");loadDashboard();}};
+document.getElementById("logoutBtn").onclick=async()=>{{await api("/api/logout",{{method:"POST"}});document.getElementById("newKeyBanner").style.display="none";loadDashboard();}};
+document.getElementById("refreshBtn").onclick=loadDashboard;
+document.getElementById("createMonBtn").onclick=async()=>{{const{{data}}=await api("/api/monitors",{{method:"POST",body:JSON.stringify({{name:document.getElementById("monName").value.trim(),period_seconds:Number(document.getElementById("monPeriod").value),grace_seconds:Number(document.getElementById("monGrace").value)}})}});if(!data.ok)return showMsg("monMsg",false,data.error);document.getElementById("monName").value="";showMsg("monMsg",true,"已创建");loadDashboard();}};
+async function pingNow(t){{await fetch("/ping/"+encodeURIComponent(t),{{method:"POST"}});loadDashboard();}}
+async function togglePause(i,p){{await api(`/api/monitors/${{i}}/pause`,{{method:"POST",body:JSON.stringify({{paused:p}})}});loadDashboard();}}
+async function delMon(i){{await api(`/api/monitors/${{i}}`,{{method:"DELETE"}});loadDashboard();}}
+document.getElementById("addChanBtn").onclick=async()=>{{const{{data}}=await api("/api/channels",{{method:"POST",body:JSON.stringify({{kind:document.getElementById("chanKind").value,target_url:document.getElementById("chanUrl").value.trim(),secret:document.getElementById("chanSecret").value.trim()}})}});if(!data.ok)return showMsg("chanMsg",false,data.error);document.getElementById("chanUrl").value="";document.getElementById("chanSecret").value="";showMsg("chanMsg",true,"已保存");loadDashboard();}};
+async function delChan(i){{await api(`/api/channels/${{i}}`,{{method:"DELETE"}});loadDashboard();}}
+document.getElementById("licBtn").onclick=async()=>{{const{{data}}=await api("/api/license",{{method:"POST",body:JSON.stringify({{key:document.getElementById("licKey").value.trim()}})}});showMsg("licMsg",!!data.ok,data.ok?"Pro 激活成功！":data.error);if(data.ok)loadDashboard();}};
+</script></body></html>"""

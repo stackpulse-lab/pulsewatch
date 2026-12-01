@@ -87,6 +87,25 @@ CREATE TABLE IF NOT EXISTS alerts (
 );
 
 CREATE INDEX IF NOT EXISTS idx_alerts_monitor ON alerts(monitor_id, created_ts DESC);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    token      TEXT PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_ts INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+
+CREATE TABLE IF NOT EXISTS channels (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL CHECK (kind IN ('feishu', 'wecom', 'dingtalk')),
+    target_url TEXT NOT NULL,
+    secret     TEXT,
+    created_ts INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_channels_user ON channels(user_id);
 """
 
 MONITOR_FIELDS = {
@@ -153,9 +172,12 @@ class Store:
 
     def __init__(self, path: str = ":memory:"):
         self.path = path
-        self.conn = sqlite3.connect(path, timeout=10)
+        self.conn = sqlite3.connect(path, timeout=10, check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA foreign_keys = ON")
+        if path != ":memory:":
+            self.conn.execute("PRAGMA journal_mode = WAL")
+            self.conn.execute("PRAGMA busy_timeout = 5000")
         self.init_schema()
 
     # -- lifecycle -----------------------------------------------------
@@ -419,5 +441,73 @@ class Store:
             self.conn.execute(
                 "SELECT * FROM alerts WHERE monitor_id = ? ORDER BY created_ts DESC, id DESC LIMIT ?",
                 (int(monitor_id), int(limit)),
+            )
+        )
+
+    # -- sessions ------------------------------------------------------
+    def create_session(self, user_id: int, now: Optional[int] = None) -> str:
+        self.get_user(user_id)
+        now = int(now if now is not None else time.time())
+        token = "pwk_" + secrets.token_urlsafe(24)
+        self.conn.execute(
+            "INSERT INTO sessions(token, user_id, created_ts) VALUES(?, ?, ?)",
+            (token, int(user_id), now),
+        )
+        self.conn.commit()
+        return token
+
+    def get_user_by_session(self, token: str) -> Optional[Dict[str, Any]]:
+        if not token:
+            return None
+        row = self.conn.execute(
+            "SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?",
+            (token.strip(),),
+        ).fetchone()
+        return _row(row)
+
+    # -- notification channels -----------------------------------------
+    def add_channel(
+        self,
+        user_id: int,
+        kind: str,
+        target_url: str,
+        secret: Optional[str] = None,
+        now: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        self.get_user(user_id)
+        if kind not in ("feishu", "wecom", "dingtalk"):
+            raise ValidationError("unsupported channel kind")
+        now = int(now if now is not None else time.time())
+        cur = self.conn.execute(
+            "INSERT INTO channels(user_id, kind, target_url, secret, created_ts) VALUES(?, ?, ?, ?, ?)",
+            (int(user_id), kind, target_url, secret or None, now),
+        )
+        self.conn.commit()
+        row = self.conn.execute("SELECT * FROM channels WHERE id = ?", (cur.lastrowid,)).fetchone()
+        return dict(row)
+
+    def list_channels(self, user_id: int) -> List[Dict[str, Any]]:
+        return _rows(
+            self.conn.execute(
+                "SELECT * FROM channels WHERE user_id = ? ORDER BY id DESC",
+                (int(user_id),),
+            )
+        )
+
+    def delete_channel(self, user_id: int, channel_id: int) -> bool:
+        cur = self.conn.execute(
+            "DELETE FROM channels WHERE id = ? AND user_id = ?",
+            (int(channel_id), int(user_id)),
+        )
+        self.conn.commit()
+        return cur.rowcount > 0
+
+    def list_recent_alerts_for_user(self, user_id: int, limit: int = 20) -> List[Dict[str, Any]]:
+        return _rows(
+            self.conn.execute(
+                "SELECT a.*, m.name AS monitor_name FROM alerts a "
+                "JOIN monitors m ON m.id = a.monitor_id "
+                "WHERE m.user_id = ? ORDER BY a.created_ts DESC, a.id DESC LIMIT ?",
+                (int(user_id), int(limit)),
             )
         )
