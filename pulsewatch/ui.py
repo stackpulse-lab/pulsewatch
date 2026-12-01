@@ -28,6 +28,7 @@ def render_index(base_url: str, version: str) -> str:
 * {{ box-sizing:border-box; }}
 body {{ margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif; line-height:1.6; }}
 a {{ color:var(--accent); text-decoration:none; }} a:hover {{ text-decoration:underline; }}
+code {{ font-family:var(--mono); background:rgba(148,163,184,.12); padding:1px 5px; border-radius:4px; font-size:.92em; }}
 .wrap {{ max-width:1000px; margin:0 auto; padding:20px 16px 56px; }}
 header {{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:10px 0 20px; border-bottom:1px solid var(--border); }}
 .brand {{ display:flex; align-items:center; gap:10px; }}
