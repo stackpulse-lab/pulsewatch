@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pulsewatch"
+version = "0.1.0"
+description = "Zero-dependency heartbeat monitoring for cron, systemd timers and CI jobs."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "StackPulse Lab" }]
+keywords = ["heartbeat", "monitoring", "cron", "systemd", "sqlite"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+]
+dependencies = []
+
+[tool.setuptools]
+packages = ["pulsewatch"]
