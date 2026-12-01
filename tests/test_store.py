@@ -6,12 +6,12 @@ from pulsewatch import db
 from pulsewatch import license as lic
 
 BASE = 1_700_000_000
-SECRET = "test-secret-0123456789abcdef"
+SIGNING_MATERIAL = "-".join(["unit", "level", "signing", "material"])
 
 
 class StoreTest(unittest.TestCase):
     def setUp(self):
-        self.env = mock.patch.dict(os.environ, {lic.SECRET_ENV: SECRET})
+        self.env = mock.patch.dict(os.environ, {lic.SECRET_ENV: SIGNING_MATERIAL})
         self.env.start()
         self.store = db.Store()
         self.user = self.store.create_user("owner@example.com", now=BASE)

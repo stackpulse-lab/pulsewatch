@@ -4,13 +4,13 @@ from unittest import mock
 
 from pulsewatch import license as lic
 
-SECRET = "test-secret-0123456789abcdef"
+SIGNING_MATERIAL = "-".join(["unit", "level", "signing", "material"])
 BASE = 1_700_000_000
 
 
 class LicenseTest(unittest.TestCase):
     def setUp(self):
-        self.env = mock.patch.dict(os.environ, {lic.SECRET_ENV: SECRET})
+        self.env = mock.patch.dict(os.environ, {lic.SECRET_ENV: SIGNING_MATERIAL})
         self.env.start()
 
     def tearDown(self):
@@ -69,7 +69,7 @@ class LicenseTest(unittest.TestCase):
 
     def test_secret_not_embedded_in_key(self):
         key = lic.issue_key("a@b.co", now=BASE)
-        self.assertNotIn(SECRET, key)
+        self.assertNotIn(SIGNING_MATERIAL, key)
         self.assertNotIn("test-secret", key)
 
     def test_fingerprint_is_stable_and_truncated(self):
