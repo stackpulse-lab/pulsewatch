@@ -116,37 +116,37 @@ footer {{ margin-top:24px; padding-top:14px; border-top:1px solid var(--border);
 
     <div id="dashWrap" style="display:none;">
       <div class="card">
-        <div class="mon-head"><div><h2 style="margin:0;"><span id="dashEmail"></span> · <span class="pill pill-new" id="dashPlan">FREE</span></h2><div class="muted" id="dashQuota"></div></div><div class="nav"><button class="btn" id="refreshBtn" type="button">刷新状态</button><button class="btn btn-danger" id="logoutBtn" type="button">退出</button></div></div>
+        <div class="mon-head"><div><h2 style="margin:0;"><span id="dashEmail"></span> · <span class="pill pill-new" id="dashPlan">FREE</span></h2><div class="muted" id="dashQuota"></div></div><div class="nav"><button class="btn" id="refreshBtn" type="button" data-i18n="refresh">刷新状态</button><button class="btn btn-danger" id="logoutBtn" type="button" data-i18n="logout">退出</button></div></div>
         <div id="newKeyBanner" class="warn-box" style="display:none;"></div>
       </div>
       <div class="card">
-        <h2>新建定时任务心跳监控</h2>
+        <h2 data-i18n="create_mon_h">新建定时任务心跳监控</h2>
         <div class="row">
-          <div class="field"><label>任务名称</label><input id="monName" placeholder="nightly-db-backup"></div>
-          <div class="field" style="flex:0 0 150px;"><label>周期（秒）</label><input id="monPeriod" type="number" value="3600" min="60" max="86400"></div>
-          <div class="field" style="flex:0 0 150px;"><label>宽限（秒）</label><input id="monGrace" type="number" value="300" min="0" max="86400"></div>
-          <button class="btn btn-primary" id="createMonBtn" type="button">添加监控</button>
+          <div class="field"><label data-i18n="mon_name">任务名称</label><input id="monName" placeholder="nightly-db-backup"></div>
+          <div class="field" style="flex:0 0 150px;"><label data-i18n="mon_period">周期（秒）</label><input id="monPeriod" type="number" value="3600" min="60" max="86400"></div>
+          <div class="field" style="flex:0 0 150px;"><label data-i18n="mon_grace">宽限（秒）</label><input id="monGrace" type="number" value="300" min="0" max="86400"></div>
+          <button class="btn btn-primary" id="createMonBtn" type="button" data-i18n="mon_add">添加监控</button>
         </div>
         <div id="monMsg"></div>
         <div id="monList" style="margin-top:12px;"></div>
       </div>
       <div class="grid2">
         <div class="card">
-          <h2>告警通道（飞书 / 企微 / 钉钉）</h2>
-          <p class="muted">仅允许官方 HTTPS Webhook 域名，丢失与恢复各推一次。</p>
+          <h2 data-i18n="chan_h">告警通道（飞书 / 企微 / 钉钉）</h2>
+          <p class="muted" data-i18n="chan_p">仅允许官方 HTTPS Webhook 域名，丢失与恢复各推一次。</p>
           <div class="row">
-            <div class="field" style="flex:0 0 120px;"><label>类型</label><select id="chanKind"><option value="feishu">飞书</option><option value="wecom">企业微信</option><option value="dingtalk">钉钉</option></select></div>
+            <div class="field" style="flex:0 0 120px;"><label data-i18n="chan_kind">类型</label><select id="chanKind"><option value="feishu">飞书</option><option value="wecom">企业微信</option><option value="dingtalk">钉钉</option></select></div>
             <div class="field"><label>Webhook URL (HTTPS)</label><input id="chanUrl" class="mono" placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..."></div>
           </div>
-          <div class="row" style="margin-top:8px;"><div class="field"><label>钉钉加签密钥（可选）</label><input id="chanSecret" class="mono" placeholder="SEC..."></div><button class="btn btn-primary" id="addChanBtn" type="button">保存通道</button></div>
+          <div class="row" style="margin-top:8px;"><div class="field"><label data-i18n="chan_sec">钉钉加签密钥（可选）</label><input id="chanSecret" class="mono" placeholder="SEC..."></div><button class="btn btn-primary" id="addChanBtn" type="button" data-i18n="chan_save">保存通道</button></div>
           <div id="chanMsg"></div><div id="chanList" style="margin-top:10px;"></div>
         </div>
         <div class="card">
-          <h2>激活 PulseWatch Pro</h2>
-          <p class="muted">输入 <code>pw1....</code> 离线激活码立即解锁 50 个监控位。支持 <a href="https://afdian.com/a/stackpulse-lab" target="_blank" rel="noopener">爱发电</a> 或 <a href="https://github.com/stackpulse-lab/stackpulse-lab/issues" target="_blank" rel="noopener">GitHub Issue</a> 申请。</p>
-          <div class="row"><div class="field"><input id="licKey" class="mono" placeholder="pw1...."></div><button class="btn btn-primary" id="licBtn" type="button">激活 Pro</button></div>
+          <h2 data-i18n="lic_h">激活 PulseWatch Pro</h2>
+          <p class="muted" data-i18n="lic_p">输入 <code>pw1....</code> 离线激活码立即解锁 50 个监控位。支持 <a href="https://afdian.com/a/stackpulse-lab" target="_blank" rel="noopener">爱发电</a> 或 <a href="https://github.com/stackpulse-lab/stackpulse-lab/issues" target="_blank" rel="noopener">GitHub Issue</a> 申请。</p>
+          <div class="row"><div class="field"><input id="licKey" class="mono" placeholder="pw1...."></div><button class="btn btn-primary" id="licBtn" type="button" data-i18n="lic_btn">激活 Pro</button></div>
           <div id="licMsg"></div>
-          <h3 style="font-size:14px;margin:14px 0 6px;">最近告警</h3><div id="alertList" class="muted">暂无告警记录</div>
+          <h3 style="font-size:14px;margin:14px 0 6px;" data-i18n="alerts_h">最近告警</h3><div id="alertList" class="muted">暂无告警记录</div>
         </div>
       </div>
     </div>
@@ -154,15 +154,15 @@ footer {{ margin-top:24px; padding-top:14px; border-top:1px solid var(--border);
 
   <section id="tab-pricing" class="panel">
     <div class="grid2">
-      <div class="price-card"><h3>Free · 免费版</h3><div class="price-num">0 CNY</div><ul class="muted"><li>无限次在线 Cron / systemd + DST 体检</li><li>3 个定时任务心跳监控位</li><li>飞书 / 企业微信 / 钉钉 Webhook 告警</li><li>实时 SVG 状态徽章 + MIT 核心开源</li></ul></div>
-      <div class="price-card pro"><h3>Pro · 个人 / 小团队版</h3><div class="price-num">9.9 CNY / 月 · 49 CNY / 年</div><ul class="muted"><li><strong>50 个</strong>定时任务心跳监控位</li><li>离线签名激活码，支持托管或自部署</li><li>附 LeakPulse + CronPulse CI 巡检模板</li><li>优先 Issue 响应与规则定制支持</li></ul><div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;"><a class="btn btn-primary" href="https://afdian.com/a/stackpulse-lab" target="_blank" rel="noopener">爱发电获取 Pro</a><a class="btn" href="https://github.com/stackpulse-lab/stackpulse-lab/tree/main/offers/ci-secrets-cron-health" target="_blank" rel="noopener">团队体检交付包</a></div></div>
+      <div class="price-card"><h3 data-i18n="p_free_h">Free · 免费版</h3><div class="price-num">0 CNY</div><ul class="muted" data-i18n="p_free_ul"><li>无限次在线 Cron / systemd + DST 体检</li><li>3 个定时任务心跳监控位</li><li>飞书 / 企业微信 / 钉钉 Webhook 告警</li><li>实时 SVG 状态徽章 + MIT 核心开源</li></ul></div>
+      <div class="price-card pro"><h3 data-i18n="p_pro_h">Pro · 个人 / 小团队版</h3><div class="price-num" data-i18n="p_pro_num">9.9 CNY / 月 · 49 CNY / 年</div><ul class="muted" data-i18n="p_pro_ul"><li><strong>50 个</strong>定时任务心跳监控位</li><li>离线签名激活码，支持托管或自部署</li><li>附 LeakPulse + CronPulse CI 巡检模板</li><li>优先 Issue 响应与规则定制支持</li></ul><div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;"><a class="btn btn-primary" href="https://afdian.com/a/stackpulse-lab" target="_blank" rel="noopener" data-i18n="p_buy">爱发电获取 Pro</a><a class="btn" href="https://github.com/stackpulse-lab/stackpulse-lab/tree/main/offers/ci-secrets-cron-health" target="_blank" rel="noopener" data-i18n="p_offer">团队体检交付包</a></div></div>
     </div>
   </section>
 
   <footer><span>© 2026 StackPulse Lab · 栈脉工坊</span><span><code>{safe_base}/ping/&lt;token&gt;</code> · <a href="/healthz">/healthz</a></span></footer>
 </div>
 <script>
-let lang="zh";const I18N={{en:{{brand_sub:"by StackPulse Lab · v{safe_ver}",tagline:"Free Cron / systemd DST checker + zero-dependency Dead Man's Switch heartbeat monitor",more_tools:"More Tools",tab_checker:"1. Free Cron / systemd Checker",tab_console:"2. Heartbeat Console",tab_pricing:"3. Free & Pro Pricing",chk_title:"Online Cron & systemd OnCalendar + DST Trap Checker",chk_desc:"No login required. Powered by cronpulse-cli: explain schedules, preview runs, catch never-firing dates and Quartz errors.",chk_kind:"Dialect",chk_expr:"Expression",chk_tz:"Timezone (IANA)",chk_btn:"Check Schedule",auth_title:"Create or Restore Workspace",auth_desc:"Enter email to mint a workspace key (pwk_...) with 3 free monitors, or paste your key to resume.",auth_new:"New workspace (email)",auth_create:"Create Free",auth_restore:"Existing key (pwk_...)",auth_login:"Restore",nav_home:"Home",nav_dst:"Cron DST Checker",nav_sd:"systemd OnCalendar Checker",nav_dms:"Dead Man's Switch Heartbeat"}}}};
+let lang="zh";const I18N={{en:{{brand_sub:"by StackPulse Lab · v{safe_ver}",tagline:"Free Cron / systemd DST checker + zero-dependency Dead Man's Switch heartbeat monitor",more_tools:"More Tools",tab_checker:"1. Free Cron / systemd Checker",tab_console:"2. Heartbeat Console",tab_pricing:"3. Free & Pro Pricing",chk_title:"Online Cron & systemd OnCalendar + DST Trap Checker",chk_desc:"No login required. Powered by cronpulse-cli: explain schedules, preview runs, catch never-firing dates and Quartz errors.",chk_kind:"Dialect",chk_expr:"Expression",chk_tz:"Timezone (IANA)",chk_btn:"Check Schedule",auth_title:"Create or Restore Workspace",auth_desc:"Enter email to mint a workspace key (pwk_...) with 3 free monitors, or paste your key to resume.",auth_new:"New workspace (email)",auth_create:"Create Free",auth_restore:"Existing key (pwk_...)",auth_login:"Restore",nav_home:"Home",nav_dst:"Cron DST Checker",nav_sd:"systemd OnCalendar Checker",nav_dms:"Dead Man's Switch Heartbeat",refresh:"Refresh",logout:"Sign Out",create_mon_h:"New Heartbeat Monitor",mon_name:"Job Name",mon_period:"Period (sec)",mon_grace:"Grace (sec)",mon_add:"Add Monitor",chan_h:"Alert Channels (Feishu / WeCom / DingTalk)",chan_p:"Official HTTPS webhook hosts only. One alert on down, one on recovery.",chan_kind:"Provider",chan_sec:"DingTalk Secret (optional)",chan_save:"Save Channel",lic_h:"Activate PulseWatch Pro",lic_p:"Paste your offline <code>pw1....</code> license key to unlock 50 monitors. Get Pro via <a href=\"https://afdian.com/a/stackpulse-lab\" target=\"_blank\" rel=\"noopener\">Afdian</a> or <a href=\"https://github.com/stackpulse-lab/stackpulse-lab/issues\" target=\"_blank\" rel=\"noopener\">GitHub Issues</a>.",lic_btn:"Activate Pro",alerts_h:"Recent Alerts",p_free_h:"Free Tier",p_free_ul:"<li>Unlimited online Cron / systemd + DST checks</li><li>3 heartbeat monitor slots</li><li>Feishu / WeCom / DingTalk webhook alerts</li><li>Live SVG badges + MIT open-source core</li>",p_pro_h:"Pro · Indie / Small Team",p_pro_num:"9.9 CNY / mo · 49 CNY / yr",p_pro_ul:"<li><strong>50</strong> heartbeat monitor slots</li><li>Offline signed license key (hosted or self-hosted)</li><li>Includes LeakPulse + CronPulse CI audit templates</li><li>Priority Issue support &amp; custom rule help</li>",p_buy:"Get Pro on Afdian",p_offer:"Team Audit Pack"}}}};
 const ORIG={{}};document.querySelectorAll("[data-i18n]").forEach(e=>ORIG[e.dataset.i18n]=e.innerHTML);
 document.getElementById("langBtn").onclick=()=>{{lang=lang==="zh"?"en":"zh";document.getElementById("langBtn").textContent=lang==="en"?"中文":"English";document.querySelectorAll("[data-i18n]").forEach(e=>{{const k=e.dataset.i18n;e.innerHTML=lang==="en"&&I18N.en[k]?I18N.en[k]:ORIG[k];}});}};
 document.querySelectorAll(".tab").forEach(b=>{{b.onclick=()=>{{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".panel").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById("tab-"+b.dataset.tab).classList.add("active");if(b.dataset.tab==="console")loadDashboard();}};}});
