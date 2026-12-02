@@ -137,5 +137,22 @@ class WebE2ETests(unittest.TestCase):
         self.assertIn(b'application/ld+json', raw)
 
 
+
+    def test_dedicated_seo_landing_routes_and_sitemap(self):
+        code, _, raw = self.req("GET", "/sitemap.xml")
+        self.assertEqual(code, 200)
+        for route in ("/cron-dst-checker", "/systemd-oncalendar-checker", "/dead-mans-switch"):
+            self.assertIn(route.encode("utf-8"), raw)
+            rc, _, body = self.req("GET", route)
+            self.assertEqual(rc, 200)
+            self.assertIn(f'rel="canonical" href="http://127.0.0.1{route}"'.encode("utf-8"), body)
+        _, _, dst_body = self.req("GET", "/cron-dst-checker")
+        self.assertIn(b"Online Cron DST Trap Checker", dst_body)
+        _, _, sd_body = self.req("GET", "/systemd-oncalendar-checker")
+        self.assertIn(b"Online systemd OnCalendar Checker", sd_body)
+        _, _, dms_body = self.req("GET", "/dead-mans-switch")
+        self.assertIn(b"Dead Man", dms_body)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -39,7 +39,7 @@ from .notifiers import (
     dispatch,
     mask_url,
 )
-from .ui import render_index
+from .ui import SEO_ROUTES, render_page
 
 log = logging.getLogger("pulsewatch.web")
 
@@ -137,7 +137,7 @@ class PulseWatchApp:
         self.lock = threading.RLock()
         self.limiter = RateLimiter()
         self.started_at = time.time()
-        self._index_html = render_index(self.base_url, __version__).encode("utf-8")
+        self._pages = {r: render_page(self.base_url, __version__, r).encode("utf-8") for r in SEO_ROUTES}
 
     def build_notifiers(self, user_id: int) -> List[Notifier]:
         channels = self.store.list_channels(user_id)
@@ -289,8 +289,10 @@ def _make_handler(app: PulseWatchApp):
 
         def do_GET(self) -> None:
             path = urllib.parse.urlsplit(self.path).path
-            if path in ("/", "/index.html"):
-                self._send_bytes(200, "text/html; charset=utf-8", app._index_html, cache="public, max-age=60")
+            if path == "/index.html":
+                path = "/"
+            if path in app._pages:
+                self._send_bytes(200, "text/html; charset=utf-8", app._pages[path], cache="public, max-age=60")
                 return
             if path == "/healthz":
                 self._send_json(200, {"ok": True, "version": __version__, "uptime_s": int(time.time() - app.started_at)})
@@ -306,10 +308,14 @@ def _make_handler(app: PulseWatchApp):
                 self._send_bytes(200, "text/plain; charset=utf-8", robots, cache="public, max-age=3600")
                 return
             if path == "/sitemap.xml":
+                urls_xml = "\n".join(
+                    f'  <url><loc>{html.escape(app.base_url)}{r}</loc><changefreq>weekly</changefreq><priority>{"1.0" if r == "/" else "0.8"}</priority></url>'
+                    for r in SEO_ROUTES
+                )
                 sitemap = (
                     '<?xml version="1.0" encoding="UTF-8"?>\n'
                     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-                    f"  <url><loc>{html.escape(app.base_url)}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>\n"
+                    f"{urls_xml}\n"
                     "</urlset>\n"
                 ).encode("utf-8")
                 self._send_bytes(200, "application/xml; charset=utf-8", sitemap, cache="public, max-age=3600")

@@ -186,3 +186,109 @@ document.getElementById("addChanBtn").onclick=async()=>{{const{{data}}=await api
 async function delChan(i){{await api(`/api/channels/${{i}}`,{{method:"DELETE"}});loadDashboard();}}
 document.getElementById("licBtn").onclick=async()=>{{const{{data}}=await api("/api/license",{{method:"POST",body:JSON.stringify({{key:document.getElementById("licKey").value.trim()}})}});showMsg("licMsg",!!data.ok,data.ok?"Pro 激活成功！":data.error);if(data.ok)loadDashboard();}};
 </script></body></html>"""
+
+
+SEO_ROUTES = {
+    "/": {
+        "title": "PulseWatch · StackPulse Lab — Cron/systemd 体检与定时任务心跳监控",
+        "desc": "Free online Cron & systemd OnCalendar DST trap checker + zero-dependency Dead Man's Switch heartbeat monitor (Feishu/WeCom/DingTalk alerts, SVG badges).",
+        "og_title": "PulseWatch — Online Cron / systemd DST Checker & Heartbeat Monitor",
+        "tab": "checker",
+        "kind": "cron",
+        "expr": "0 2 * * *",
+        "tz": "Asia/Shanghai",
+        "seo_heading": "免费在线定时体检与零依赖心跳监控",
+        "seo_body": "支持 5 字段 Cron、systemd OnCalendar、夏令时 DST 跳过/双跑检测、永不触发拦截，以及 1 条 curl 接入的 Dead Man's Switch 心跳告警。",
+    },
+    "/cron-dst-checker": {
+        "title": "Online Cron DST Trap Checker — Catch Skipped & Duplicate Runs | PulseWatch",
+        "desc": "Free online cron expression and Daylight Saving Time (DST) checker. Detect spring-forward skipped jobs, fall-back duplicate runs, never-firing dates (Feb 30), and Quartz L/W/# syntax errors.",
+        "og_title": "Online Cron DST Trap Checker — Spring-Forward & Fall-Back Audit",
+        "tab": "checker",
+        "kind": "cron",
+        "expr": "0 2 * * *",
+        "tz": "America/New_York",
+        "seo_heading": "Why Cron Jobs Silently Fail on DST Transitions (Spring-Forward & Fall-Back)",
+        "seo_body": "A classic production incident: scheduling <code>0 2 * * *</code> in <code>America/New_York</code> or <code>Europe/Berlin</code> skips an entire run on Spring-Forward night and can fire twice on Fall-Back night. Use the zero-login checker above or <code>pip install cronpulse-cli</code> in CI.",
+    },
+    "/systemd-oncalendar-checker": {
+        "title": "Online systemd OnCalendar Checker & Timer Preview | PulseWatch",
+        "desc": "Free online systemd OnCalendar schedule parser and next-run preview tool. Validate systemd timer expressions, inspect IANA timezone schedules, and prevent production timer drift.",
+        "og_title": "Online systemd OnCalendar Checker & Timer Drift Guard",
+        "tab": "checker",
+        "kind": "systemd",
+        "expr": "*-*-* 01,06,21:00:00",
+        "tz": "Asia/Shanghai",
+        "seo_heading": "Validate systemd Timer OnCalendar Expressions Before Deploying",
+        "seo_body": "Test <code>OnCalendar=*-*-* 01,06,21:00:00</code> and other systemd timer schedules directly in the browser without invoking <code>systemd-analyze calendar</code>. For CI drift detection across hosts, run <code>cronpulse timer-drift</code> via <code>pip install cronpulse-cli</code>.",
+    },
+    "/dead-mans-switch": {
+        "title": "Free Cron Heartbeat Monitor (Dead Man's Switch) — Feishu / WeCom / DingTalk | PulseWatch",
+        "desc": "Zero-dependency Dead Man's Switch heartbeat monitoring for cron jobs, database backups, and systemd timers. 3 free monitors with curl ping URLs, SVG badges, and Feishu/WeCom/DingTalk alerts.",
+        "og_title": "PulseWatch Dead Man's Switch — Stop Silent Cron & Backup Failures",
+        "tab": "console",
+        "kind": "cron",
+        "expr": "0 2 * * *",
+        "tz": "Asia/Shanghai",
+        "seo_heading": "Monitor Silent Cron & Backup Failures with One curl Call",
+        "seo_body": "Append <code>&amp;&amp; curl -fsS -m 10 --retry 3 https://hook.kogasa.xyz/ping/&lt;token&gt;</code> to any cron job or systemd service. If a job misses its period + grace window, PulseWatch alerts your Feishu, WeCom, or DingTalk group once and notifies again upon recovery.",
+    },
+}
+
+
+def render_page(base_url: str, version: str, route: str = "/") -> str:
+    meta = SEO_ROUTES.get(route, SEO_ROUTES["/"])
+    page = render_index(base_url, version)
+    safe_base = html.escape(base_url.rstrip("/"))
+    canonical = safe_base + ("/" if route == "/" else route)
+
+    # Replace title, description, canonical, og:title, og:url
+    page = page.replace(
+        "<title>PulseWatch · StackPulse Lab — Cron/systemd 体检与定时任务心跳监控</title>",
+        f"<title>{html.escape(meta['title'])}</title>",
+        1,
+    )
+    page = page.replace(
+        '<meta name="description" content="Free online Cron &amp; systemd OnCalendar DST trap checker + zero-dependency Dead Man&#39;s Switch heartbeat monitor (Feishu/WeCom/DingTalk alerts, SVG badges).">',
+        f'<meta name="description" content="{html.escape(meta["desc"])}">',
+        1,
+    )
+    page = page.replace(
+        f'<link rel="canonical" href="{safe_base}/">',
+        f'<link rel="canonical" href="{canonical}">',
+        1,
+    )
+    page = page.replace(
+        '<meta property="og:title" content="PulseWatch — Online Cron / systemd DST Checker &amp; Heartbeat Monitor">',
+        f'<meta property="og:title" content="{html.escape(meta["og_title"])}">',
+        1,
+    )
+    page = page.replace(
+        f'<meta property="og:url" content="{safe_base}/">',
+        f'<meta property="og:url" content="{canonical}">',
+        1,
+    )
+
+    # Pre-select route defaults + add crawlable SEO card and internal route links before </footer>
+    seo_card = (
+        '<div class="card" style="margin-top:8px;">'
+        f'<h2 style="font-size:15px;">{html.escape(meta["seo_heading"])}</h2>'
+        f'<p class="muted" style="margin:6px 0 10px;">{meta["seo_body"]}</p>'
+        '<div class="muted" style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;">'
+        '<a href="/">Home</a>'
+        '<a href="/cron-dst-checker">Cron DST Checker</a>'
+        '<a href="/systemd-oncalendar-checker">systemd OnCalendar Checker</a>'
+        '<a href="/dead-mans-switch">Dead Man&#39;s Switch Heartbeat</a>'
+        '</div></div>\n  <footer>'
+    )
+    page = page.replace("  <footer>", seo_card, 1)
+
+    init_js = (
+        f'document.getElementById("chkKind").value={meta["kind"]!r};'
+        f'document.getElementById("chkExpr").value={meta["expr"]!r};'
+        f'document.getElementById("chkTz").value={meta["tz"]!r};'
+    )
+    if meta["tab"] != "checker":
+        init_js += "document.querySelector('.tab[data-tab=\"" + meta["tab"] + "\"]').click();"
+    page = page.replace("</script></body>", init_js + "</script></body>", 1)
+    return page
