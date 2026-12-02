@@ -72,8 +72,8 @@ footer {{ margin-top:24px; padding-top:14px; border-top:1px solid var(--border);
 <body>
 <div class="wrap">
   <header>
-    <div class="brand"><span class="dot"></span><div><h1>PulseWatch <span class="sub">by StackPulse Lab · v{safe_ver}</span></h1><div class="sub" data-i18n="tagline">Cron / systemd 免费在线体检 + 零依赖定时任务心跳监控（Dead Man&#39;s Switch）</div></div></div>
-    <div class="nav"><a class="btn" href="https://github.com/stackpulse-lab/pulsewatch" target="_blank" rel="noopener">GitHub</a><a class="btn" href="https://github.com/stackpulse-lab" target="_blank" rel="noopener" data-i18n="more_tools">更多工具</a><button class="btn" id="langBtn" type="button">EN / 中文</button></div>
+    <div class="brand"><span class="dot"></span><div><h1>PulseWatch <span class="sub" data-i18n="brand_sub">栈脉工坊 · v{safe_ver}</span></h1><div class="sub" data-i18n="tagline">Cron / systemd 免费在线体检 + 零依赖定时任务心跳监控</div></div></div>
+    <div class="nav"><a class="btn" href="https://github.com/stackpulse-lab/pulsewatch" target="_blank" rel="noopener">GitHub</a><a class="btn" href="https://github.com/stackpulse-lab" target="_blank" rel="noopener" data-i18n="more_tools">更多工具</a><button class="btn" id="langBtn" type="button">English</button></div>
   </header>
 
   <div class="tabs">
@@ -109,7 +109,7 @@ footer {{ margin-top:24px; padding-top:14px; border-top:1px solid var(--border);
       <p class="muted" data-i18n="auth_desc">无需密码：输入邮箱生成专属工作区密钥（<code>pwk_...</code>），免费享 3 个监控位；老用户粘贴密钥即可恢复。</p>
       <div class="grid2">
         <div><label data-i18n="auth_new">新工作区（输入邮箱）</label><div class="row"><div class="field"><input id="regEmail" type="email" placeholder="you@example.com"></div><button class="btn btn-primary" id="regBtn" type="button" data-i18n="auth_create">一键创建</button></div></div>
-        <div><label data-i18n="auth_restore">已有工作区密钥（pwk_...）</label><div class="row"><div class="field"><input id="loginKey" class="mono" placeholder="pwk_..."></div><button class="btn" id="loginBtn" type="button" data-i18n="auth_login">恢复会话</button></div></div>
+        <div><label data-i18n="auth_restore">已有工作区密钥（<code>pwk_...</code>）</label><div class="row"><div class="field"><input id="loginKey" class="mono" placeholder="pwk_..."></div><button class="btn" id="loginBtn" type="button" data-i18n="auth_login">恢复会话</button></div></div>
       </div>
       <div id="authMsg"></div>
     </div>
@@ -162,9 +162,9 @@ footer {{ margin-top:24px; padding-top:14px; border-top:1px solid var(--border);
   <footer><span>© 2026 StackPulse Lab · 栈脉工坊</span><span><code>{safe_base}/ping/&lt;token&gt;</code> · <a href="/healthz">/healthz</a></span></footer>
 </div>
 <script>
-let lang="zh";const I18N={{en:{{tagline:"Free Cron / systemd DST checker + zero-dependency Dead Man's Switch heartbeat monitor",more_tools:"More Tools",tab_checker:"1. Free Cron / systemd Checker",tab_console:"2. Heartbeat Console",tab_pricing:"3. Free & Pro Pricing",chk_title:"Online Cron & systemd OnCalendar + DST Trap Checker",chk_desc:"No login required. Powered by cronpulse-cli: explain schedules, preview runs, catch never-firing dates and Quartz errors.",chk_kind:"Dialect",chk_expr:"Expression",chk_tz:"Timezone (IANA)",chk_btn:"Check Schedule",auth_title:"Create or Restore Workspace",auth_desc:"Enter email to mint a workspace key (pwk_...) with 3 free monitors, or paste your key to resume.",auth_new:"New workspace (email)",auth_create:"Create Free",auth_restore:"Existing key",auth_login:"Restore"}}}};
+let lang="zh";const I18N={{en:{{brand_sub:"by StackPulse Lab · v{safe_ver}",tagline:"Free Cron / systemd DST checker + zero-dependency Dead Man's Switch heartbeat monitor",more_tools:"More Tools",tab_checker:"1. Free Cron / systemd Checker",tab_console:"2. Heartbeat Console",tab_pricing:"3. Free & Pro Pricing",chk_title:"Online Cron & systemd OnCalendar + DST Trap Checker",chk_desc:"No login required. Powered by cronpulse-cli: explain schedules, preview runs, catch never-firing dates and Quartz errors.",chk_kind:"Dialect",chk_expr:"Expression",chk_tz:"Timezone (IANA)",chk_btn:"Check Schedule",auth_title:"Create or Restore Workspace",auth_desc:"Enter email to mint a workspace key (pwk_...) with 3 free monitors, or paste your key to resume.",auth_new:"New workspace (email)",auth_create:"Create Free",auth_restore:"Existing key (pwk_...)",auth_login:"Restore",nav_home:"Home",nav_dst:"Cron DST Checker",nav_sd:"systemd OnCalendar Checker",nav_dms:"Dead Man's Switch Heartbeat"}}}};
 const ORIG={{}};document.querySelectorAll("[data-i18n]").forEach(e=>ORIG[e.dataset.i18n]=e.innerHTML);
-document.getElementById("langBtn").onclick=()=>{{lang=lang==="zh"?"en":"zh";document.querySelectorAll("[data-i18n]").forEach(e=>{{const k=e.dataset.i18n;e.innerHTML=lang==="en"&&I18N.en[k]?I18N.en[k]:ORIG[k];}});}};
+document.getElementById("langBtn").onclick=()=>{{lang=lang==="zh"?"en":"zh";document.getElementById("langBtn").textContent=lang==="en"?"中文":"English";document.querySelectorAll("[data-i18n]").forEach(e=>{{const k=e.dataset.i18n;e.innerHTML=lang==="en"&&I18N.en[k]?I18N.en[k]:ORIG[k];}});}};
 document.querySelectorAll(".tab").forEach(b=>{{b.onclick=()=>{{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".panel").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById("tab-"+b.dataset.tab).classList.add("active");if(b.dataset.tab==="console")loadDashboard();}};}});
 async function api(p,o={{}}){{const r=await fetch(p,Object.assign({{headers:{{"Content-Type":"application/json"}}}},o));return{{status:r.status,data:await r.json().catch(()=>({{ok:false,error:"Invalid JSON"}}))}};}}
 function presetCron(k,e,t){{document.getElementById("chkKind").value=k;document.getElementById("chkExpr").value=e;document.getElementById("chkTz").value=t;runCronCheck();}}
@@ -188,17 +188,20 @@ document.getElementById("licBtn").onclick=async()=>{{const{{data}}=await api("/a
 </script></body></html>"""
 
 
+
 SEO_ROUTES = {
     "/": {
-        "title": "PulseWatch · StackPulse Lab — Cron/systemd 体检与定时任务心跳监控",
+        "title": "PulseWatch · 栈脉工坊 — Cron/systemd 体检与定时任务心跳监控",
         "desc": "Free online Cron & systemd OnCalendar DST trap checker + zero-dependency Dead Man's Switch heartbeat monitor (Feishu/WeCom/DingTalk alerts, SVG badges).",
         "og_title": "PulseWatch — Online Cron / systemd DST Checker & Heartbeat Monitor",
         "tab": "checker",
         "kind": "cron",
         "expr": "0 2 * * *",
         "tz": "Asia/Shanghai",
-        "seo_heading": "免费在线定时体检与零依赖心跳监控",
-        "seo_body": "支持 5 字段 Cron、systemd OnCalendar、夏令时 DST 跳过/双跑检测、永不触发拦截，以及 1 条 curl 接入的 Dead Man's Switch 心跳告警。",
+        "seo_heading_zh": "免费在线定时体检与零依赖心跳监控",
+        "seo_body_zh": "支持 5 字段 Cron、systemd <code>OnCalendar</code>、夏令时（DST）漏跑/双跑检测、永不触发拦截，以及 1 条 <code>curl</code> 即可接入的定时任务心跳告警（支持飞书 / 企业微信 / 钉钉）。",
+        "seo_heading_en": "Free Online Cron/systemd Checker & Zero-Dependency Heartbeat Monitor",
+        "seo_body_en": "Validate 5-field Cron, systemd <code>OnCalendar</code>, DST spring-forward/fall-back traps, and monitor production jobs with one <code>curl</code> call (Feishu / WeCom / DingTalk alerts).",
     },
     "/cron-dst-checker": {
         "title": "Online Cron DST Trap Checker — Catch Skipped & Duplicate Runs | PulseWatch",
@@ -208,8 +211,10 @@ SEO_ROUTES = {
         "kind": "cron",
         "expr": "0 2 * * *",
         "tz": "America/New_York",
-        "seo_heading": "Why Cron Jobs Silently Fail on DST Transitions (Spring-Forward & Fall-Back)",
-        "seo_body": "A classic production incident: scheduling <code>0 2 * * *</code> in <code>America/New_York</code> or <code>Europe/Berlin</code> skips an entire run on Spring-Forward night and can fire twice on Fall-Back night. Use the zero-login checker above or <code>pip install cronpulse-cli</code> in CI.",
+        "seo_heading_zh": "为什么定时任务会在夏令时（DST）切换夜静默漏跑或双跑？",
+        "seo_body_zh": "典型线上事故：在 <code>America/New_York</code> 或 <code>Europe/Berlin</code> 时区把备份设在 <code>0 2 * * *</code>，春季拨快时钟会直接跳过整次执行，秋季拨慢时钟则可能重复跑两次。用上方免登录体检器即可提前排查，CI 中可使用 <code>pip install cronpulse-cli</code>。",
+        "seo_heading_en": "Why Cron Jobs Silently Fail on DST Transitions (Spring-Forward & Fall-Back)",
+        "seo_body_en": "Scheduling <code>0 2 * * *</code> in <code>America/New_York</code> or <code>Europe/Berlin</code> skips a run on Spring-Forward night and can fire twice on Fall-Back night. Audit schedules above or run <code>pip install cronpulse-cli</code> in CI.",
     },
     "/systemd-oncalendar-checker": {
         "title": "Online systemd OnCalendar Checker & Timer Preview | PulseWatch",
@@ -219,8 +224,10 @@ SEO_ROUTES = {
         "kind": "systemd",
         "expr": "*-*-* 01,06,21:00:00",
         "tz": "Asia/Shanghai",
-        "seo_heading": "Validate systemd Timer OnCalendar Expressions Before Deploying",
-        "seo_body": "Test <code>OnCalendar=*-*-* 01,06,21:00:00</code> and other systemd timer schedules directly in the browser without invoking <code>systemd-analyze calendar</code>. For CI drift detection across hosts, run <code>cronpulse timer-drift</code> via <code>pip install cronpulse-cli</code>.",
+        "seo_heading_zh": "上线前在线校验 systemd 定时器 OnCalendar 表达式",
+        "seo_body_zh": "无需登录 Linux 跑 <code>systemd-analyze calendar</code>，直接在浏览器预览 <code>OnCalendar=*-*-* 01,06,21:00:00</code> 等表达式的未来触发时间；多机清单漂移检查可安装 <code>pip install cronpulse-cli</code> 运行 <code>cronpulse timer-drift</code>。",
+        "seo_heading_en": "Validate systemd Timer OnCalendar Expressions Before Deploying",
+        "seo_body_en": "Preview <code>OnCalendar=*-*-* 01,06,21:00:00</code> and other systemd schedules right in your browser without invoking <code>systemd-analyze calendar</code>. Run <code>cronpulse timer-drift</code> via <code>pip install cronpulse-cli</code> in CI.",
     },
     "/dead-mans-switch": {
         "title": "Free Cron Heartbeat Monitor (Dead Man's Switch) — Feishu / WeCom / DingTalk | PulseWatch",
@@ -230,8 +237,10 @@ SEO_ROUTES = {
         "kind": "cron",
         "expr": "0 2 * * *",
         "tz": "Asia/Shanghai",
-        "seo_heading": "Monitor Silent Cron & Backup Failures with One curl Call",
-        "seo_body": "Append <code>&amp;&amp; curl -fsS -m 10 --retry 3 https://hook.kogasa.xyz/ping/&lt;token&gt;</code> to any cron job or systemd service. If a job misses its period + grace window, PulseWatch alerts your Feishu, WeCom, or DingTalk group once and notifies again upon recovery.",
+        "seo_heading_zh": "一行 curl 拦住定时任务与数据库备份静默失败",
+        "seo_body_zh": "在任意 cron 任务或 systemd 服务末尾追加 <code>&amp;&amp; curl -fsS -m 10 --retry 3 https://hook.kogasa.xyz/ping/&lt;token&gt;</code>。一旦任务超过「周期 + 宽限时间」未报到，PulseWatch 会向你的飞书、企业微信或钉钉群推送一次失联告警，并在恢复后通知一次，绝不刷屏。",
+        "seo_heading_en": "Monitor Silent Cron & Backup Failures with One curl Call",
+        "seo_body_en": "Append <code>&amp;&amp; curl -fsS -m 10 --retry 3 https://hook.kogasa.xyz/ping/&lt;token&gt;</code> to any cron job or systemd service. If a job misses its period + grace window, PulseWatch alerts your Feishu, WeCom, or DingTalk group once and notifies again upon recovery.",
     },
 }
 
@@ -242,7 +251,6 @@ def render_page(base_url: str, version: str, route: str = "/") -> str:
     safe_base = html.escape(base_url.rstrip("/"))
     canonical = safe_base + ("/" if route == "/" else route)
 
-    # Replace title, description, canonical, og:title, og:url
     page = page.replace(
         "<title>PulseWatch · StackPulse Lab — Cron/systemd 体检与定时任务心跳监控</title>",
         f"<title>{html.escape(meta['title'])}</title>",
@@ -269,24 +277,28 @@ def render_page(base_url: str, version: str, route: str = "/") -> str:
         1,
     )
 
-    # Pre-select route defaults + add crawlable SEO card and internal route links before </footer>
     seo_card = (
         '<div class="card" style="margin-top:8px;">'
-        f'<h2 style="font-size:15px;">{html.escape(meta["seo_heading"])}</h2>'
-        f'<p class="muted" style="margin:6px 0 10px;">{meta["seo_body"]}</p>'
-        '<div class="muted" style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;">'
-        '<a href="/">Home</a>'
-        '<a href="/cron-dst-checker">Cron DST Checker</a>'
-        '<a href="/systemd-oncalendar-checker">systemd OnCalendar Checker</a>'
-        '<a href="/dead-mans-switch">Dead Man&#39;s Switch Heartbeat</a>'
+        f'<h2 style="font-size:15px;" data-i18n="seo_h">{html.escape(meta["seo_heading_zh"])}</h2>'
+        f'<p class="muted" style="margin:6px 0 10px;" data-i18n="seo_b">{meta["seo_body_zh"]}</p>'
+        '<div class="muted" style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;">'
+        '<a href="/" data-i18n="nav_home">首页</a>'
+        '<a href="/cron-dst-checker" data-i18n="nav_dst">Cron 夏令时体检</a>'
+        '<a href="/systemd-oncalendar-checker" data-i18n="nav_sd">systemd OnCalendar 体检</a>'
+        '<a href="/dead-mans-switch" data-i18n="nav_dms">定时任务心跳监控</a>'
         '</div></div>\n  <footer>'
     )
     page = page.replace("  <footer>", seo_card, 1)
 
+    import json as _json
     init_js = (
-        f'document.getElementById("chkKind").value={meta["kind"]!r};'
-        f'document.getElementById("chkExpr").value={meta["expr"]!r};'
-        f'document.getElementById("chkTz").value={meta["tz"]!r};'
+        f'I18N.en.seo_h={_json.dumps(meta["seo_heading_en"])};'
+        f'I18N.en.seo_b={_json.dumps(meta["seo_body_en"])};'
+        f'ORIG.seo_h=document.querySelector("[data-i18n=seo_h]").innerHTML;'
+        f'ORIG.seo_b=document.querySelector("[data-i18n=seo_b]").innerHTML;'
+        f'document.getElementById("chkKind").value={_json.dumps(meta["kind"])};'
+        f'document.getElementById("chkExpr").value={_json.dumps(meta["expr"])};'
+        f'document.getElementById("chkTz").value={_json.dumps(meta["tz"])};'
     )
     if meta["tab"] != "checker":
         init_js += "document.querySelector('.tab[data-tab=\"" + meta["tab"] + "\"]').click();"
