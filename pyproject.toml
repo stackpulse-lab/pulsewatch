@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pulsewatch"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Zero-dependency heartbeat monitoring for cron, systemd timers and CI jobs."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -20,3 +20,6 @@ dependencies = []
 
 [tool.setuptools]
 packages = ["pulsewatch"]
+
+[tool.setuptools.dynamic]
+version = { attr = "pulsewatch.__version__" }
