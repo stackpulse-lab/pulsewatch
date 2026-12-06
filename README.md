@@ -1,7 +1,7 @@
 # PulseWatch（脉冲守望）— 定时任务心跳监控
 
 > **在线体验 / Live instance**：<https://hook.kogasa.xyz>
-> **当前版本**：v0.2.2 · MIT · 零第三方依赖（Python 标准库）
+> **当前版本**：v0.2.2 · MIT · 零第三方依赖（Python 标准库） · [变更日志](CHANGELOG.md)
 
 PulseWatch 给 cron、systemd timer 和 CI 任务加一条「死了会叫你」的心跳线：
 任务成功后发一个 `GET /ping/<token>`，超过 `周期 + 宽限` 没有上报就判定丢失，
@@ -255,7 +255,7 @@ DST 影响的是「任务该在几点跑」，请用在线 Cron/systemd 体检�
 ## 开发与测试
 
 ```bash
-python3 run_tests.py     # 纯标准库 unittest，当前 64 个测试
+python3 run_tests.py     # 纯标准库 unittest，当前 77 个测试
 ```
 
 覆盖：License 签发/篡改/过期/缺密钥、免费 3 与 Pro 50 配额、项目归属、

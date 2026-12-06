@@ -1,0 +1,54 @@
+# Changelog
+
+All notable changes to PulseWatch are documented here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
+the project adheres to [Semantic Versioning](https://semver.org/).
+
+## [0.2.2] - 2026-12-02
+
+### Added
+
+- Dedicated SEO landing routes `/cron-dst-checker`,
+  `/systemd-oncalendar-checker` and `/dead-mans-switch`, plus a 4-URL
+  `sitemap.xml` and canonical links.
+- Complete English translations for the console and pricing tabs, and automatic
+  language detection for non-Chinese browsers (`?lang=en` still wins).
+- GitHub Actions CI matrix on Python 3.9–3.13.
+
+### Changed
+
+- `pyproject.toml` derives the version from `pulsewatch.__version__` instead of
+  a stale static `0.1.0`, so wheel/sdist metadata matches the runtime version.
+- README rewritten for the hosted v0.2.2 HTTP service: 30-second quick start,
+  API reference, self-hosting, FAQ, and `tests/test_readme.py` to keep the
+  document from drifting again.
+
+## [0.2.1] - 2026-12-01
+
+### Added
+
+- SEO metadata, `robots.txt`, `sitemap.xml` and JSON-LD on the public pages.
+
+## [0.2.0] - 2026-12-01
+
+### Added
+
+- Web console with e-mail workspaces, monitor CRUD and a `pwk_` workspace key.
+- Public HTTP endpoints: `POST /ping/<token>`, `GET /badge/<token>.svg`,
+  `POST /api/cron-check`, plus `/healthz`.
+- Online Cron / systemd `OnCalendar` / DST checker built on CronPulse rules.
+- Security hardening for tokens, headers and response bodies.
+
+## [0.1.0] - 2026-12-01
+
+### Added
+
+- Heartbeat engine with the `new → up → late → down → recovered` state machine;
+  `down` and `recovered` alert once per transition.
+- SQLite store (`users`, `projects`, `monitors`, `pings`, `alerts`) with WAL,
+  foreign keys and a unique monitor token.
+- Offline HMAC licence (`pw1.<payload>.<signature>`) with e-mail binding, and
+  free (3) / Pro (50) monitor quotas evaluated against the licence expiry.
+- Alert adapters for Feishu, WeCom, DingTalk (including signing), e-mail and a
+  log fallback; delivery results are stored with masked targets.
+- 54 unit tests and a zero-dependency, MIT-licensed layout.
