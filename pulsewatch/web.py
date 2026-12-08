@@ -398,7 +398,17 @@ def _make_handler(app: PulseWatchApp):
                     with app.lock:
                         mon = app.engine.create_monitor(user["id"], str(body.get("name", "")), period, grace)
                 except QuotaExceeded as exc:
-                    return self._send_json(402, {"ok": False, "error": str(exc)})
+                    # Structured payload so the console can render an upgrade CTA
+                    # instead of a dead-end error at the free-tier limit.
+                    return self._send_json(
+                        402,
+                        {
+                            "ok": False,
+                            "error": str(exc),
+                            "code": "quota_exceeded",
+                            "upgrade_url": "https://afdian.com/a/stackpulse-lab",
+                        },
+                    )
                 except ValidationError as exc:
                     return self._send_json(400, {"ok": False, "error": str(exc)})
                 return self._send_json(201, {"ok": True, "monitor": mon})

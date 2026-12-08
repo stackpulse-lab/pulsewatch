@@ -84,8 +84,11 @@ class WebE2ETests(unittest.TestCase):
             code, _, raw = self.req("POST", "/api/monitors", {"name": f"job-{i}", "period_seconds": 300, "grace_seconds": 60}, headers=auth)
             self.assertEqual(code, 201)
             tokens.append(json.loads(raw)["monitor"]["token"])
-        code, _, _ = self.req("POST", "/api/monitors", {"name": "job-4", "period_seconds": 300, "grace_seconds": 60}, headers=auth)
+        code, _, raw = self.req("POST", "/api/monitors", {"name": "job-4", "period_seconds": 300, "grace_seconds": 60}, headers=auth)
         self.assertEqual(code, 402)
+        quota = json.loads(raw)
+        self.assertEqual(quota["code"], "quota_exceeded")
+        self.assertTrue(quota["upgrade_url"].startswith("https://afdian.com/a/stackpulse-lab"))
 
         code, _, raw = self.req("POST", f"/ping/{tokens[0]}")
         self.assertEqual(code, 200)
@@ -110,6 +113,14 @@ class WebE2ETests(unittest.TestCase):
         self.assertEqual(json.loads(raw)["plan"], "pro")
         code, _, _ = self.req("POST", "/api/monitors", {"name": "job-4", "period_seconds": 300, "grace_seconds": 60}, headers=auth)
         self.assertEqual(code, 201)
+
+    def test_console_renders_quota_upgrade_cta(self):
+        code, _, raw = self.req("GET", "/dead-mans-switch")
+        self.assertEqual(code, 200)
+        page = raw.decode("utf-8")
+        self.assertIn('id="quotaUpgrade"', page)
+        self.assertIn('data.code==="quota_exceeded"', page)
+        self.assertIn("https://afdian.com/a/stackpulse-lab", page)
 
     def test_body_size_limit_and_webhook_validator(self):
         code, _, _ = self.req("POST", "/api/cron-check", body=b"x" * 20000)
