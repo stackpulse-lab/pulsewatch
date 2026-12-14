@@ -13,6 +13,7 @@ import json
 import logging
 import os
 import re
+import secrets
 import threading
 import time
 import urllib.parse
@@ -46,6 +47,9 @@ log = logging.getLogger("pulsewatch.web")
 MAX_BODY_BYTES = 16384
 SESSION_COOKIE = "pw_session"
 PING_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+SANDBOX_PREFIX = "try_"
+SANDBOX_TTL_SECONDS = 24 * 3600
+SANDBOX_MAX_ITEMS = 512
 ALLOWED_WEBHOOK_HOSTS = {
     "feishu": {"open.feishu.cn", "open.larksuite.com"},
     "wecom": {"qyapi.weixin.qq.com"},
@@ -137,7 +141,86 @@ class PulseWatchApp:
         self.lock = threading.RLock()
         self.limiter = RateLimiter()
         self.started_at = time.time()
+        self._sandboxes: Dict[str, Dict[str, Any]] = {}
         self._pages = {r: render_page(self.base_url, __version__, r).encode("utf-8") for r in SEO_ROUTES}
+
+
+    def _prune_sandboxes(self, now_ts: int) -> None:
+        expired = [k for k, v in self._sandboxes.items() if v["expires_ts"] <= now_ts]
+        for k in expired:
+            self._sandboxes.pop(k, None)
+        while len(self._sandboxes) >= SANDBOX_MAX_ITEMS:
+            oldest = min(self._sandboxes.items(), key=lambda kv: kv[1]["created_ts"])[0]
+            self._sandboxes.pop(oldest, None)
+
+    def create_sandbox(self) -> Dict[str, Any]:
+        now_ts = self.engine.now()
+        with self.lock:
+            self._prune_sandboxes(now_ts)
+            token = SANDBOX_PREFIX + secrets.token_urlsafe(12).replace("-", "").replace("_", "")[:16]
+            expires_ts = now_ts + SANDBOX_TTL_SECONDS
+            rec: Dict[str, Any] = {
+                "token": token,
+                "created_ts": now_ts,
+                "expires_ts": expires_ts,
+                "ping_count": 0,
+                "last_ping_ts": None,
+                "last_ua": "",
+                "last_ip": "",
+            }
+            self._sandboxes[token] = rec
+        ping_url = f"{self.base_url}/ping/{token}"
+        return {
+            "ok": True,
+            "token": token,
+            "status": "waiting",
+            "ping_url": ping_url,
+            "curl_cmd": f"curl -fsS -m 10 {ping_url}",
+            "created_ts": now_ts,
+            "expires_ts": expires_ts,
+            "ping_count": 0,
+            "last_ping_ts": None,
+        }
+
+    def get_sandbox(self, token: str) -> Optional[Dict[str, Any]]:
+        now_ts = self.engine.now()
+        with self.lock:
+            rec = self._sandboxes.get(token)
+            if not rec or rec["expires_ts"] <= now_ts:
+                self._sandboxes.pop(token, None)
+                return None
+            ping_url = f"{self.base_url}/ping/{token}"
+            return {
+                "ok": True,
+                "token": token,
+                "status": "up" if rec["ping_count"] > 0 else "waiting",
+                "ping_url": ping_url,
+                "curl_cmd": f"curl -fsS -m 10 {ping_url}",
+                "created_ts": rec["created_ts"],
+                "expires_ts": rec["expires_ts"],
+                "ping_count": rec["ping_count"],
+                "last_ping_ts": rec["last_ping_ts"],
+                "last_ua": rec["last_ua"],
+            }
+
+    def ping_sandbox(self, token: str, source_ip: str = "", user_agent: str = "") -> Optional[Dict[str, Any]]:
+        now_ts = self.engine.now()
+        with self.lock:
+            rec = self._sandboxes.get(token)
+            if not rec or rec["expires_ts"] <= now_ts:
+                self._sandboxes.pop(token, None)
+                return None
+            rec["ping_count"] += 1
+            rec["last_ping_ts"] = now_ts
+            rec["last_ip"] = (source_ip or "")[:64]
+            rec["last_ua"] = (user_agent or "")[:80]
+            return {
+                "ok": True,
+                "status": "up",
+                "sandbox": True,
+                "ping_count": rec["ping_count"],
+                "last_ping_ts": now_ts,
+            }
 
     def build_notifiers(self, user_id: int) -> List[Notifier]:
         channels = self.store.list_channels(user_id)
@@ -331,6 +414,16 @@ def _make_handler(app: PulseWatchApp):
                     return
                 self._handle_dashboard()
                 return
+            if path.startswith("/api/sandbox/"):
+                if not self._rate_check("sandbox_poll", 120, 60):
+                    return
+                tok = path[len("/api/sandbox/"):]
+                if not tok.startswith(SANDBOX_PREFIX) or not PING_TOKEN_RE.match(tok):
+                    return self._send_json(404, {"ok": False, "error": "sandbox not found or expired"})
+                info = app.get_sandbox(tok)
+                if not info:
+                    return self._send_json(404, {"ok": False, "error": "sandbox not found or expired"})
+                return self._send_json(200, info)
             self._send_json(404, {"ok": False, "error": "not found"})
 
         def do_POST(self) -> None:
@@ -338,6 +431,10 @@ def _make_handler(app: PulseWatchApp):
             if path.startswith("/ping/"):
                 self._handle_ping(path[len("/ping/"):])
                 return
+            if path == "/api/sandbox":
+                if not self._rate_check("sandbox_create", 10, 3600):
+                    return
+                return self._send_json(201, app.create_sandbox())
             if path == "/api/cron-check":
                 if not self._rate_check("cron", 30, 60):
                     return
@@ -487,6 +584,11 @@ def _make_handler(app: PulseWatchApp):
                 return
             if not PING_TOKEN_RE.match(token):
                 return self._send_json(404, {"ok": False, "error": "unknown monitor token"})
+            if token.startswith(SANDBOX_PREFIX):
+                sres = app.ping_sandbox(token, source_ip=self._client_ip(), user_agent=(self.headers.get("User-Agent") or "")[:120])
+                if not sres:
+                    return self._send_json(404, {"ok": False, "error": "sandbox token expired or unknown"})
+                return self._send_json(200, sres)
             try:
                 with app.lock:
                     res = app.engine.ping(token, source_ip=self._client_ip(), user_agent=(self.headers.get("User-Agent") or "")[:120])

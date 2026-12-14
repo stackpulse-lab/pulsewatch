@@ -107,6 +107,27 @@ footer {{ margin-top:24px; padding-top:14px; border-top:1px solid var(--border);
           <a class="btn" href="https://afdian.com/a/stackpulse-lab" target="_blank" rel="noopener" data-i18n="cta_pro">Pro 50 个监控位 · 9.9 CNY/月</a>
         </div>
       </div>
+      <div id="sandboxBox" class="card" style="margin-top:16px;border-color:#2563eb55;background:#0f172a08;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div>
+            <h3 style="margin:0 0 4px;" data-i18n="sb_title">⚡ 免注册 10 秒实测心跳监控</h3>
+            <div class="muted" style="font-size:13px;" data-i18n="sb_desc">不用填邮箱、不用设密码：点一下生成 24 小时临时心跳 URL，本机跑一次 <code>curl</code> 或点测试按钮，2 秒内实时亮绿灯。</div>
+          </div>
+          <button class="btn btn-primary" id="sbCreateBtn" type="button" data-i18n="sb_btn">生成临时心跳 URL</button>
+        </div>
+        <div id="sbActive" style="display:none;margin-top:12px;">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+            <span id="sbBadge" class="badge" style="background:#f59e0b;color:#fff;padding:3px 9px;border-radius:4px;font-size:12px;font-weight:700;">WAITING</span>
+            <span id="sbStatusTxt" class="muted" style="font-size:13px;"></span>
+          </div>
+          <div class="out mono" id="sbCmd" style="user-select:all;"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+            <button class="btn" id="sbCopyBtn" type="button" data-i18n="sb_copy">复制 curl 命令</button>
+            <button class="btn" id="sbSimBtn" type="button" data-i18n="sb_sim">▶ 在浏览器模拟一次心跳</button>
+            <button class="btn btn-primary" id="sbSaveBtn" type="button" style="display:none;" data-i18n="sb_save">保存为永久监控（免费 3 位 · 接入飞书/企微/钉钉）→</button>
+          </div>
+        </div>
+      </div>
       <p class="muted" style="margin-top:12px;" data-i18n="offline_tools">离线 CLI：<code>pip install cronpulse-cli</code> · 密钥防泄露：<code>pip install leakpulse</code> · 端口体检：<code>pip install portpulse-cli</code></p>
     </div>
   </section>
@@ -185,7 +206,7 @@ footer {{ margin-top:24px; padding-top:14px; border-top:1px solid var(--border);
   <footer><span>© 2026 StackPulse Lab · 栈脉工坊</span><span><code>{safe_base}/ping/&lt;token&gt;</code> · <a href="/healthz">/healthz</a></span></footer>
 </div>
 <script>
-let lang="zh";const I18N={{en:{{brand_sub:"by StackPulse Lab · v{safe_ver}",tagline:"Free Cron / systemd DST checker + zero-dependency Dead Man's Switch heartbeat monitor",more_tools:"More Tools",tab_checker:"1. Free Cron / systemd Checker",tab_console:"2. Heartbeat Console",tab_pricing:"3. Free & Pro Pricing",chk_title:"Online Cron & systemd OnCalendar + DST Trap Checker",chk_desc:"No login required. Powered by cronpulse-cli: explain schedules, preview runs, catch never-firing dates and Quartz errors.",chk_kind:"Dialect",chk_expr:"Expression",chk_tz:"Timezone (IANA)",chk_btn:"Check Schedule",auth_title:"Create or Restore Workspace",auth_desc:"Enter email to mint a workspace key (pwk_...) with 3 free monitors, or paste your key to resume.",auth_new:"New workspace (email)",auth_create:"Create Free",auth_restore:"Existing key (pwk_...)",auth_login:"Restore",nav_home:"Home",nav_dst:"Cron DST Checker",nav_sd:"systemd OnCalendar Checker",nav_dms:"Dead Man's Switch Heartbeat",refresh:"Refresh",logout:"Sign Out",up_h:"Free tier limit reached (3 monitors)",up_p:"Upgrade to PulseWatch Pro (9.9 CNY/mo · 49 CNY/yr) for 50 monitor slots. Existing monitors and alerts keep running.",up_buy:"Upgrade on Afdian",create_mon_h:"New Heartbeat Monitor",mon_name:"Job Name",mon_period:"Period (sec)",mon_grace:"Grace (sec)",mon_add:"Add Monitor",chan_h:"Alert Channels (Feishu / WeCom / DingTalk)",chan_p:"Official HTTPS webhook hosts only. One alert on down, one on recovery.",chan_kind:"Provider",chan_sec:"DingTalk Secret (optional)",chan_save:"Save Channel",lic_h:"Activate PulseWatch Pro",lic_p:"Paste your offline <code>pw1....</code> license key to unlock 50 monitors. Get Pro via <a href='https://afdian.com/a/stackpulse-lab' target='_blank' rel='noopener'>Afdian</a> or <a href='https://github.com/stackpulse-lab/stackpulse-lab/issues' target='_blank' rel='noopener'>GitHub Issues</a>.",lic_btn:"Activate Pro",alerts_h:"Recent Alerts",p_free_h:"Free Tier",p_free_ul:"<li>Unlimited online Cron / systemd + DST checks</li><li>3 heartbeat monitor slots</li><li>Feishu / WeCom / DingTalk webhook alerts</li><li>Live SVG badges + MIT open-source core</li>",p_pro_h:"Pro · Indie / Small Team",p_pro_num:"9.9 CNY / mo · 49 CNY / yr",p_pro_ul:"<li><strong>50</strong> heartbeat monitor slots</li><li>Offline signed license key (hosted or self-hosted)</li><li>Includes LeakPulse + CronPulse CI audit templates</li><li>Priority Issue support &amp; custom rule help</li>",p_buy:"Get Pro on Afdian",p_offer:"Team Audit Pack",cta_h:"A valid expression does not mean the job actually ran",cta_p:"Parsing only proves it should run on schedule. If the job fails, hangs, or is skipped, nobody hears about it — append one <code>curl</code> heartbeat to the job. Missing a period + grace window alerts your Feishu / WeCom / DingTalk group once, and once more on recovery.",cta_mon:"Add a free heartbeat (3 slots)",cta_pro:"Pro: 50 slots · 9.9 CNY/mo",preset_dst:"DST trap (NY 02:00)",preset_never:"Never fires (Feb 30)",preset_quartz:"Quartz-only (15W)",preset_sd:"systemd off-peak",offline_tools:"Offline CLI: <code>pip install cronpulse-cli</code> · Secret scan: <code>pip install leakpulse</code> · Port audit: <code>pip install portpulse-cli</code>",chan_feishu:"Feishu",chan_wecom:"WeCom",chan_dingtalk:"DingTalk",lic_ok_h:"Pro activated",lic_exp_lbl:"Valid until (UTC)",lic_next_h:"Next steps",lic_next_s1:"Add an alert channel (Feishu / WeCom / DingTalk) so alerts reach your team.",lic_next_s2:"Create a heartbeat monitor, then append the generated <code>curl</code> command after the job succeeds.",lic_docs:"Pro setup &amp; FAQ"}}}};
+let lang="zh";const I18N={{en:{{brand_sub:"by StackPulse Lab · v{safe_ver}",tagline:"Free Cron / systemd DST checker + zero-dependency Dead Man's Switch heartbeat monitor",more_tools:"More Tools",tab_checker:"1. Free Cron / systemd Checker",tab_console:"2. Heartbeat Console",tab_pricing:"3. Free & Pro Pricing",chk_title:"Online Cron & systemd OnCalendar + DST Trap Checker",chk_desc:"No login required. Powered by cronpulse-cli: explain schedules, preview runs, catch never-firing dates and Quartz errors.",chk_kind:"Dialect",chk_expr:"Expression",chk_tz:"Timezone (IANA)",chk_btn:"Check Schedule",auth_title:"Create or Restore Workspace",auth_desc:"Enter email to mint a workspace key (pwk_...) with 3 free monitors, or paste your key to resume.",auth_new:"New workspace (email)",auth_create:"Create Free",auth_restore:"Existing key (pwk_...)",auth_login:"Restore",nav_home:"Home",nav_dst:"Cron DST Checker",nav_sd:"systemd OnCalendar Checker",nav_dms:"Dead Man's Switch Heartbeat",refresh:"Refresh",logout:"Sign Out",up_h:"Free tier limit reached (3 monitors)",up_p:"Upgrade to PulseWatch Pro (9.9 CNY/mo · 49 CNY/yr) for 50 monitor slots. Existing monitors and alerts keep running.",up_buy:"Upgrade on Afdian",create_mon_h:"New Heartbeat Monitor",mon_name:"Job Name",mon_period:"Period (sec)",mon_grace:"Grace (sec)",mon_add:"Add Monitor",chan_h:"Alert Channels (Feishu / WeCom / DingTalk)",chan_p:"Official HTTPS webhook hosts only. One alert on down, one on recovery.",chan_kind:"Provider",chan_sec:"DingTalk Secret (optional)",chan_save:"Save Channel",lic_h:"Activate PulseWatch Pro",lic_p:"Paste your offline <code>pw1....</code> license key to unlock 50 monitors. Get Pro via <a href='https://afdian.com/a/stackpulse-lab' target='_blank' rel='noopener'>Afdian</a> or <a href='https://github.com/stackpulse-lab/stackpulse-lab/issues' target='_blank' rel='noopener'>GitHub Issues</a>.",lic_btn:"Activate Pro",alerts_h:"Recent Alerts",p_free_h:"Free Tier",p_free_ul:"<li>Unlimited online Cron / systemd + DST checks</li><li>3 heartbeat monitor slots</li><li>Feishu / WeCom / DingTalk webhook alerts</li><li>Live SVG badges + MIT open-source core</li>",p_pro_h:"Pro · Indie / Small Team",p_pro_num:"9.9 CNY / mo · 49 CNY / yr",p_pro_ul:"<li><strong>50</strong> heartbeat monitor slots</li><li>Offline signed license key (hosted or self-hosted)</li><li>Includes LeakPulse + CronPulse CI audit templates</li><li>Priority Issue support &amp; custom rule help</li>",p_buy:"Get Pro on Afdian",p_offer:"Team Audit Pack",cta_h:"A valid expression does not mean the job actually ran",cta_p:"Parsing only proves it should run on schedule. If the job fails, hangs, or is skipped, nobody hears about it — append one <code>curl</code> heartbeat to the job. Missing a period + grace window alerts your Feishu / WeCom / DingTalk group once, and once more on recovery.",cta_mon:"Add a free heartbeat (3 slots)",cta_pro:"Pro: 50 slots · 9.9 CNY/mo",preset_dst:"DST trap (NY 02:00)",preset_never:"Never fires (Feb 30)",preset_quartz:"Quartz-only (15W)",preset_sd:"systemd off-peak",sb_title:"⚡ Zero-Signup 10-Second Live Heartbeat Trial",sb_desc:"No email or password needed: generate a 24h temporary ping URL, run one <code>curl</code> or click Simulate, and watch it turn green in 2 seconds.",sb_btn:"Generate Instant Ping URL",sb_copy:"Copy curl Command",sb_sim:"▶ Simulate Ping in Browser",sb_save:"Save as Permanent Monitor (3 Free · Feishu/WeCom/DingTalk) →",offline_tools:"Offline CLI: <code>pip install cronpulse-cli</code> · Secret scan: <code>pip install leakpulse</code> · Port audit: <code>pip install portpulse-cli</code>",chan_feishu:"Feishu",chan_wecom:"WeCom",chan_dingtalk:"DingTalk",lic_ok_h:"Pro activated",lic_exp_lbl:"Valid until (UTC)",lic_next_h:"Next steps",lic_next_s1:"Add an alert channel (Feishu / WeCom / DingTalk) so alerts reach your team.",lic_next_s2:"Create a heartbeat monitor, then append the generated <code>curl</code> command after the job succeeds.",lic_docs:"Pro setup &amp; FAQ"}}}};
 const ORIG={{}};document.querySelectorAll("[data-i18n]").forEach(e=>ORIG[e.dataset.i18n]=e.innerHTML);
 let lastDash=null,lastNewKey=null,lastLicExpires=null;
 function tr(zh,en){{return lang==="en"?en:zh;}}
@@ -226,6 +247,48 @@ async function delMon(i){{await api(`/api/monitors/${{i}}`,{{method:"DELETE"}});
 document.getElementById("addChanBtn").onclick=async()=>{{const{{data}}=await api("/api/channels",{{method:"POST",body:JSON.stringify({{kind:document.getElementById("chanKind").value,target_url:document.getElementById("chanUrl").value.trim(),secret:document.getElementById("chanSecret").value.trim()}})}});if(!data.ok)return showMsg("chanMsg",false,data.error);document.getElementById("chanUrl").value="";document.getElementById("chanSecret").value="";showMsg("chanMsg",true,tr("已保存","Saved"));loadDashboard();}};
 async function delChan(i){{await api(`/api/channels/${{i}}`,{{method:"DELETE"}});loadDashboard();}}
 document.getElementById("licBtn").onclick=async()=>{{const keyEl=document.getElementById("licKey");const panel=document.getElementById("licSuccess");showMsg("licMsg",true,"");if(panel)panel.style.display="none";lastLicExpires=null;const{{data}}=await api("/api/license",{{method:"POST",body:JSON.stringify({{key:keyEl.value.trim()}})}});if(!data.ok){{showMsg("licMsg",false,data.error);return;}}keyEl.value="";lastLicExpires=data.expires_ts||null;renderLicSuccess();if(panel)panel.style.display="block";await loadDashboard();}};
+let sbState=null,sbTimer=null,sbPolls=0;
+function renderSandbox(){{
+  const box=document.getElementById("sbActive");if(!box||!sbState)return;
+  box.style.display="block";
+  document.getElementById("sbCmd").textContent=sbState.curl_cmd||"";
+  const b=document.getElementById("sbBadge");
+  const st=document.getElementById("sbStatusTxt");
+  const sv=document.getElementById("sbSaveBtn");
+  if(sbState.status==="up"){{
+    b.style.background="#16a34a";b.textContent=tr("在线 · 已收到心跳","UP · PING RECEIVED");
+    const ts=sbState.last_ping_ts?new Date(sbState.last_ping_ts*1000).toISOString().replace("T"," ").slice(0,19)+" UTC":"";
+    st.textContent=tr(`已收到第 ${{sbState.ping_count}} 次实时心跳（${{ts}}）— 该临时地址 24 小时后过期`,`Received ping #${{sbState.ping_count}} (${{ts}}) — temporary URL expires in 24h`);
+    if(sv)sv.style.display="inline-block";
+  }}else{{
+    b.style.background="#f59e0b";b.textContent=tr("等待首次心跳","WAITING FOR PING");
+    st.textContent=tr("请在你终端运行上方 curl，或点「模拟一次心跳」立即体验","Run the curl command above in your terminal, or click Simulate Ping");
+    if(sv)sv.style.display="none";
+  }}
+}}
+async function pollSandbox(){{
+  if(!sbState||!sbState.token)return;
+  if(++sbPolls>90){{clearInterval(sbTimer);sbTimer=null;return;}}
+  const{{status,data}}=await api("/api/sandbox/"+encodeURIComponent(sbState.token));
+  if(status===200&&data.ok){{sbState=data;renderSandbox();}}
+}}
+const _sbCreate=document.getElementById("sbCreateBtn");
+if(_sbCreate)_sbCreate.onclick=async()=>{{
+  _sbCreate.disabled=true;
+  try{{
+    const{{status,data}}=await api("/api/sandbox",{{method:"POST",body:"{{}}"}});
+    if(status!==201||!data.ok){{alert(data.error||"Failed");return;}}
+    sbState=data;sbPolls=0;renderSandbox();
+    if(sbTimer)clearInterval(sbTimer);
+    sbTimer=setInterval(pollSandbox,2000);
+  }}finally{{_sbCreate.disabled=false;}}
+}};
+const _sbCopy=document.getElementById("sbCopyBtn");
+if(_sbCopy)_sbCopy.onclick=()=>{{if(sbState&&sbState.curl_cmd)copyText(sbState.curl_cmd,_sbCopy);}};
+const _sbSim=document.getElementById("sbSimBtn");
+if(_sbSim)_sbSim.onclick=async()=>{{if(!sbState||!sbState.token)return;await fetch("/ping/"+encodeURIComponent(sbState.token),{{method:"POST"}});await pollSandbox();}};
+const _sbSave=document.getElementById("sbSaveBtn");
+if(_sbSave)_sbSave.onclick=()=>{{document.querySelector('.tab[data-tab="console"]').click();const e=document.getElementById("regEmail");if(e)e.focus();}};
 </script></body></html>"""
 
 
