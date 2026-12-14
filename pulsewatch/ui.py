@@ -18,7 +18,11 @@ def render_index(base_url: str, version: str) -> str:
 <meta property="og:type" content="website">
 <meta property="og:title" content="PulseWatch — Online Cron / systemd DST Checker &amp; Heartbeat Monitor">
 <meta property="og:description" content="Check cron expressions, systemd OnCalendar schedules, DST gaps/overlaps, and monitor production jobs with zero-dependency Dead Man&#39;s Switch heartbeats.">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <meta property="og:url" content="{safe_base}/">
+<meta property="og:image" content="{safe_base}/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="{safe_base}/og.png">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="PulseWatch — Cron / systemd DST Checker &amp; Heartbeat Monitor">
 <meta name="twitter:description" content="Zero-login online Cron &amp; systemd OnCalendar DST trap checker + Dead Man&#39;s Switch heartbeat monitoring by StackPulse Lab.">

@@ -12,6 +12,7 @@ import http.cookies
 import json
 import logging
 import os
+from pathlib import Path
 import re
 import secrets
 import threading
@@ -50,6 +51,22 @@ PING_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 SANDBOX_PREFIX = "try_"
 SANDBOX_TTL_SECONDS = 24 * 3600
 SANDBOX_MAX_ITEMS = 512
+
+FAVICON_SVG = (
+    b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+    b'<rect width="64" height="64" rx="12" fill="#181b20"/>'
+    b'<rect x="4" y="4" width="56" height="56" rx="9" fill="none" stroke="#2e343e" stroke-width="1.5"/>'
+    b'<polyline points="9,34 20,34 25,18 32,47 38,26 43,34 54,34" fill="none" stroke="#e8523a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'
+    b'<circle cx="51" cy="14" r="4.5" fill="#22c55e"/>'
+    b'</svg>'
+)
+SECURITY_TXT = (
+    b"Contact: https://github.com/stackpulse-lab/pulsewatch/security/advisories\n"
+    b"Canonical: https://hook.kogasa.xyz/.well-known/security.txt\n"
+    b"Preferred-Languages: zh, en\n"
+    b"Expires: 2027-12-31T23:59:59.000Z\n"
+)
+OG_PNG_PATH = Path(__file__).resolve().parent / "assets" / "og.png"
 ALLOWED_WEBHOOK_HOSTS = {
     "feishu": {"open.feishu.cn", "open.larksuite.com"},
     "wecom": {"qyapi.weixin.qq.com"},
@@ -402,6 +419,18 @@ def _make_handler(app: PulseWatchApp):
                     "</urlset>\n"
                 ).encode("utf-8")
                 self._send_bytes(200, "application/xml; charset=utf-8", sitemap, cache="public, max-age=3600")
+                return
+            if path == "/favicon.svg" or path == "/favicon.ico":
+                self._send_bytes(200, "image/svg+xml; charset=utf-8", FAVICON_SVG, cache="public, max-age=86400")
+                return
+            if path == "/og.png":
+                if OG_PNG_PATH.exists():
+                    self._send_bytes(200, "image/png", OG_PNG_PATH.read_bytes(), cache="public, max-age=86400")
+                else:
+                    self._send_json(404, {"ok": False, "error": "og image not found"})
+                return
+            if path in ("/.well-known/security.txt", "/security.txt"):
+                self._send_bytes(200, "text/plain; charset=utf-8", SECURITY_TXT, cache="public, max-age=86400")
                 return
             if path.startswith("/ping/"):
                 self._handle_ping(path[len("/ping/"):])

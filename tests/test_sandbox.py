@@ -99,5 +99,20 @@ class SandboxTests(unittest.TestCase):
             self.assertEqual(res.returncode, 0, f"{route}: {res.stderr}")
 
 
+    def test_brand_assets_and_security_txt(self) -> None:
+        for path, ctype in (
+            ("/favicon.svg", "image/svg+xml"),
+            ("/favicon.ico", "image/svg+xml"),
+            ("/og.png", "image/png"),
+            ("/.well-known/security.txt", "text/plain"),
+        ):
+            with urllib.request.urlopen(f"http://127.0.0.1:{self.port}{path}", timeout=5) as r:
+                self.assertEqual(r.status, 200, path)
+                self.assertIn(ctype, r.headers.get("Content-Type", ""), path)
+                self.assertGreater(len(r.read()), 50, path)
+        html_out = render_page("https://hook.kogasa.xyz", "0.2.2", "/")
+        self.assertIn("/favicon.svg", html_out)
+        self.assertIn("https://hook.kogasa.xyz/og.png", html_out)
+
 if __name__ == "__main__":
     unittest.main()
