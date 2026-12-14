@@ -536,6 +536,7 @@ def _make_handler(app: PulseWatchApp):
                     "plan": dash["plan"],
                     "limit": dash["limit"],
                     "used": dash["used"],
+                    "expires_ts": dash.get("expires_ts"),
                     "monitors": dash["monitors"],
                     "channels": [{"id": c["id"], "kind": c["kind"], "target_masked": mask_url(c["target_url"])} for c in channels],
                     "alerts": alerts,

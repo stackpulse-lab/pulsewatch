@@ -266,5 +266,6 @@ class HeartbeatEngine:
             item["seconds_since_ping"] = None if monitor["last_ping_ts"] is None else ts - monitor["last_ping_ts"]
             item["next_deadline_ts"] = deadline
             monitors.append(item)
+        user = self.store.get_user(user_id)
         return {"plan": quota["plan"], "limit": quota["limit"], "used": quota["used"],
-                "monitors": monitors}
+                "expires_ts": user.get("license_expires_ts"), "monitors": monitors}
