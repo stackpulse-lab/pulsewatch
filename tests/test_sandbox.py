@@ -11,7 +11,7 @@ import unittest
 import urllib.error
 import urllib.request
 
-from pulsewatch.ui import SEO_ROUTES, render_page
+from pulsewatch.ui import SEO_ROUTES, render_index, render_page
 from pulsewatch.web import create_server
 
 
@@ -98,6 +98,25 @@ class SandboxTests(unittest.TestCase):
             res = subprocess.run(["node", "--check", js_path], capture_output=True, text=True)
             self.assertEqual(res.returncode, 0, f"{route}: {res.stderr}")
 
+
+    def test_social_card_metadata_is_single_and_large_image(self) -> None:
+        for route in SEO_ROUTES:
+            html_out = render_page("https://hook.kogasa.xyz", "0.2.2", route)
+            cards = re.findall(r'<meta name="twitter:card" content="([^"]+)">', html_out)
+            self.assertEqual(cards, ["summary_large_image"], route)
+            self.assertIn('<meta property="og:image" content="https://hook.kogasa.xyz/og.png">', html_out)
+            self.assertIn('<meta property="og:image:width" content="1200">', html_out)
+            self.assertIn('<meta property="og:image:height" content="630">', html_out)
+            self.assertIn('<meta name="twitter:image" content="https://hook.kogasa.xyz/og.png">', html_out)
+            self.assertIn('<meta name="twitter:image:alt"', html_out)
+
+    def test_sandbox_rerenders_on_language_switch_and_stops_polling_when_up(self) -> None:
+        page = render_index("https://hook.kogasa.xyz", "0.2.2")
+        self.assertIn("if(sbState)renderSandbox();", page)
+        self.assertIn('if(data.status==="up"){clearInterval(sbTimer);sbTimer=null;}', page)
+        self.assertIn("else if(status===404){clearInterval(sbTimer);sbTimer=null;}", page)
+        # var (not let) so the boot-time setLang() can reference sbState safely.
+        self.assertIn("var sbState=null,sbTimer=null,sbPolls=0;", page)
 
     def test_brand_assets_and_security_txt(self) -> None:
         for path, ctype in (

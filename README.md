@@ -62,7 +62,7 @@ PulseWatch 给 cron、systemd timer 和 CI 任务加一条「死了会叫你」�
 - **在线体检**：Cron / systemd `OnCalendar` 解析、未来触发预览、永不触发检测、
   Quartz `L/W/#` 显式报错、DST gap/overlap 提示；体检成功后直接给出「加一条心跳」入口，
   并把表达式预填到监控名，避免「体检通过就以为任务真的会跑」。
-- **免登录即用**：体检不需要注册；只有要接心跳告警时才创建 `pwk_` 工作区。
+- **免登录即用**：体检不需要注册；首页还提供 **免注册 24 小时临时心跳沙盒**（`POST /api/sandbox` → `curl /ping/try_...` → `GET /api/sandbox/<token>` 实时确认），先看到绿灯再决定是否创建 `pwk_` 工作区。
 - **实时徽章**：`/badge/<token>.svg`，无需登录，可直接嵌入 README。
 - **双语控制台**：中文 / English 一键切换，动态列表、空状态与操作按钮随语言重绘；
   Pro 激活成功后清空输入框、展示到期日（UTC）并给出「配告警通道 → 建心跳监控」下一步引导。
@@ -111,6 +111,7 @@ PulseWatch 给 cron、systemd timer 和 CI 任务加一条「死了会叫你」�
 | `GET /ping/<token>` · `POST /ping/<token>` | 上报心跳 | 200 `status=up`；未知 token 404；暂停 409 |
 | `GET /badge/<token>.svg` | SVG 状态徽章 | `no-store`；未知 token 显示 `UNKNOWN` |
 | `POST /api/cron-check` | 在线体检 | `{"kind":"cron|systemd","expr":"...","tz":"Asia/Shanghai","count":5}` |
+| `POST /api/sandbox` · `GET /api/sandbox/<token>` | 免注册临时心跳沙盒 | 24h TTL、内存态；`try_` 前缀 token 只接受 `/ping`，不建工作区 |
 | `POST /api/workspaces` | 创建免费工作区 | `{"email":"..."}` → 一次性 `workspace_key` |
 | `POST /api/login` · `/api/logout` | 恢复/退出控制台 | `{"workspace_key":"pwk_..."}` |
 | `GET /api/dashboard` | 监控、通道、最近告警 | 需登录 |
@@ -258,7 +259,7 @@ DST 影响的是「任务该在几点跑」，请用在线 Cron/systemd 体检�
 ## 开发与测试
 
 ```bash
-python3 run_tests.py     # 纯标准库 unittest，当前 95 个测试
+python3 run_tests.py     # 纯标准库 unittest，当前 101 个测试
 ```
 
 覆盖：License 签发/篡改/过期/缺密钥、免费 3 与 Pro 50 配额、项目归属、

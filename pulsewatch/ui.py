@@ -21,9 +21,12 @@ def render_index(base_url: str, version: str) -> str:
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <meta property="og:url" content="{safe_base}/">
 <meta property="og:image" content="{safe_base}/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="PulseWatch — Cron / systemd DST Checker &amp; Heartbeat Monitor">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="{safe_base}/og.png">
-<meta name="twitter:card" content="summary">
+<meta name="twitter:image:alt" content="PulseWatch — Cron / systemd DST Checker &amp; Heartbeat Monitor">
 <meta name="twitter:title" content="PulseWatch — Cron / systemd DST Checker &amp; Heartbeat Monitor">
 <meta name="twitter:description" content="Zero-login online Cron &amp; systemd OnCalendar DST trap checker + Dead Man&#39;s Switch heartbeat monitoring by StackPulse Lab.">
 <script type="application/ld+json">{{"@context":"https://schema.org","@type":"SoftwareApplication","name":"PulseWatch","applicationCategory":"DeveloperApplication","operatingSystem":"Web, Linux","url":"{safe_base}/","offers":{{"@type":"Offer","price":"0","priceCurrency":"CNY"}}}}</script>
@@ -217,7 +220,7 @@ function tr(zh,en){{return lang==="en"?en:zh;}}
 function fmtDate(ts){{if(!ts)return "-";const d=new Date(Number(ts)*1000);return isNaN(d.getTime())?"-":d.toISOString().slice(0,10);}}
 function renderLicSuccess(){{const el=document.getElementById("licExp");if(el)el.textContent=fmtDate(lastLicExpires);}}
 function renderNewKeyBanner(k){{const b=document.getElementById("newKeyBanner");if(!b)return;if(!k){{b.style.display="none";b.innerHTML="";return;}}b.style.display="block";b.innerHTML=esc(tr("请妥善保存工作区密钥（仅显示一次）：","Save your workspace key (shown once): "))+"<code>"+esc(k)+"</code>";}}
-function setLang(l){{lang=l==="en"?"en":"zh";document.documentElement.lang=lang==="en"?"en":"zh-CN";document.getElementById("langBtn").textContent=lang==="en"?"中文":"English";document.querySelectorAll("[data-i18n]").forEach(e=>{{const k=e.dataset.i18n;e.innerHTML=lang==="en"&&I18N.en[k]?I18N.en[k]:ORIG[k];}});if(lastDash)renderDashboard(lastDash);if(lastNewKey)renderNewKeyBanner(lastNewKey);if(lastLicExpires!==null)renderLicSuccess();}}document.getElementById("langBtn").onclick=()=>{{const next=lang==="zh"?"en":"zh";try{{localStorage.setItem("pw_lang",next);}}catch(_e){{}}setLang(next);}};(function(){{const q=new URLSearchParams(location.search).get("lang");let saved=null;try{{saved=localStorage.getItem("pw_lang");}}catch(_e){{}}const autoEn=!(navigator.language||"").toLowerCase().startsWith("zh");const init=q||saved||(autoEn?"en":"zh");if(init==="en")setLang("en");}})();
+function setLang(l){{lang=l==="en"?"en":"zh";document.documentElement.lang=lang==="en"?"en":"zh-CN";document.getElementById("langBtn").textContent=lang==="en"?"中文":"English";document.querySelectorAll("[data-i18n]").forEach(e=>{{const k=e.dataset.i18n;e.innerHTML=lang==="en"&&I18N.en[k]?I18N.en[k]:ORIG[k];}});if(lastDash)renderDashboard(lastDash);if(lastNewKey)renderNewKeyBanner(lastNewKey);if(lastLicExpires!==null)renderLicSuccess();if(sbState)renderSandbox();}}document.getElementById("langBtn").onclick=()=>{{const next=lang==="zh"?"en":"zh";try{{localStorage.setItem("pw_lang",next);}}catch(_e){{}}setLang(next);}};(function(){{const q=new URLSearchParams(location.search).get("lang");let saved=null;try{{saved=localStorage.getItem("pw_lang");}}catch(_e){{}}const autoEn=!(navigator.language||"").toLowerCase().startsWith("zh");const init=q||saved||(autoEn?"en":"zh");if(init==="en")setLang("en");}})();
 document.querySelectorAll(".tab").forEach(b=>{{b.onclick=()=>{{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".panel").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById("tab-"+b.dataset.tab).classList.add("active");if(b.dataset.tab==="console")loadDashboard();}};}});
 async function api(p,o={{}}){{const r=await fetch(p,Object.assign({{headers:{{"Content-Type":"application/json"}}}},o));return{{status:r.status,data:await r.json().catch(()=>({{ok:false,error:"Invalid JSON"}}))}};}}
 function presetCron(k,e,t){{document.getElementById("chkKind").value=k;document.getElementById("chkExpr").value=e;document.getElementById("chkTz").value=t;runCronCheck();}}
@@ -251,7 +254,7 @@ async function delMon(i){{await api(`/api/monitors/${{i}}`,{{method:"DELETE"}});
 document.getElementById("addChanBtn").onclick=async()=>{{const{{data}}=await api("/api/channels",{{method:"POST",body:JSON.stringify({{kind:document.getElementById("chanKind").value,target_url:document.getElementById("chanUrl").value.trim(),secret:document.getElementById("chanSecret").value.trim()}})}});if(!data.ok)return showMsg("chanMsg",false,data.error);document.getElementById("chanUrl").value="";document.getElementById("chanSecret").value="";showMsg("chanMsg",true,tr("已保存","Saved"));loadDashboard();}};
 async function delChan(i){{await api(`/api/channels/${{i}}`,{{method:"DELETE"}});loadDashboard();}}
 document.getElementById("licBtn").onclick=async()=>{{const keyEl=document.getElementById("licKey");const panel=document.getElementById("licSuccess");showMsg("licMsg",true,"");if(panel)panel.style.display="none";lastLicExpires=null;const{{data}}=await api("/api/license",{{method:"POST",body:JSON.stringify({{key:keyEl.value.trim()}})}});if(!data.ok){{showMsg("licMsg",false,data.error);return;}}keyEl.value="";lastLicExpires=data.expires_ts||null;renderLicSuccess();if(panel)panel.style.display="block";await loadDashboard();}};
-let sbState=null,sbTimer=null,sbPolls=0;
+var sbState=null,sbTimer=null,sbPolls=0;
 function renderSandbox(){{
   const box=document.getElementById("sbActive");if(!box||!sbState)return;
   box.style.display="block";
@@ -274,7 +277,8 @@ async function pollSandbox(){{
   if(!sbState||!sbState.token)return;
   if(++sbPolls>90){{clearInterval(sbTimer);sbTimer=null;return;}}
   const{{status,data}}=await api("/api/sandbox/"+encodeURIComponent(sbState.token));
-  if(status===200&&data.ok){{sbState=data;renderSandbox();}}
+  if(status===200&&data.ok){{sbState=data;renderSandbox();if(data.status==="up"){{clearInterval(sbTimer);sbTimer=null;}}}}
+  else if(status===404){{clearInterval(sbTimer);sbTimer=null;}}
 }}
 const _sbCreate=document.getElementById("sbCreateBtn");
 if(_sbCreate)_sbCreate.onclick=async()=>{{
@@ -285,6 +289,7 @@ if(_sbCreate)_sbCreate.onclick=async()=>{{
     sbState=data;sbPolls=0;renderSandbox();
     if(sbTimer)clearInterval(sbTimer);
     sbTimer=setInterval(pollSandbox,2000);
+    pollSandbox();
   }}finally{{_sbCreate.disabled=false;}}
 }};
 const _sbCopy=document.getElementById("sbCopyBtn");
