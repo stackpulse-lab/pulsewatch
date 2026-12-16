@@ -17,6 +17,7 @@ import re
 import secrets
 import threading
 import time
+import urllib.error
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable, Deque, Dict, List, Optional, Tuple
@@ -37,7 +38,9 @@ from .notifiers import (
     FeishuNotifier,
     LogNotifier,
     Notifier,
+    WebhookNotifier,
     WeComNotifier,
+    _business_error,
     dispatch,
     mask_url,
 )
@@ -51,6 +54,11 @@ PING_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 SANDBOX_PREFIX = "try_"
 SANDBOX_TTL_SECONDS = 24 * 3600
 SANDBOX_MAX_ITEMS = 512
+WEBHOOK_TEST_RATE_LIMIT = 6
+WEBHOOK_TEST_RATE_WINDOW_S = 60
+WEBHOOK_TEST_TIMEOUT = 5.0
+WEBHOOK_TEST_MAX_TEXT = 500
+WEBHOOK_TEST_MODES = ("dry_run", "send")
 
 FAVICON_SVG = (
     b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
@@ -99,6 +107,114 @@ def validate_webhook_url(kind: str, url: str) -> str:
     if not parts.path or parts.path == "/":
         raise ValidationError("webhook URL path missing")
     return url
+
+
+def _make_webhook_test_notifier(
+    kind: str,
+    url: str,
+    secret: str,
+    opener: Optional[Callable[[str, bytes, float], Tuple[int, str]]] = None,
+    clock: Callable[[], float] = time.time,
+) -> WebhookNotifier:
+    if kind == "feishu":
+        return FeishuNotifier(url, secret=secret or None, opener=opener, timeout=WEBHOOK_TEST_TIMEOUT, clock=clock)
+    if kind == "dingtalk":
+        return DingTalkNotifier(url, secret=secret or None, opener=opener, timeout=WEBHOOK_TEST_TIMEOUT, clock=clock)
+    return WeComNotifier(url, opener=opener, timeout=WEBHOOK_TEST_TIMEOUT)
+
+
+def _webhook_request_preview(
+    kind: str,
+    url: str,
+    secret: str,
+    payload: Dict[str, Any],
+    endpoint: str,
+) -> Dict[str, Any]:
+    signed_query = ""
+    if endpoint != url and endpoint.startswith(url):
+        suffix = endpoint[len(url):]
+        signed_query = suffix[1:] if suffix[:1] in ("?", "&") else suffix
+    query = urllib.parse.parse_qs(signed_query, keep_blank_values=False) if signed_query else {}
+    timestamp = query.get("timestamp", [None])[0]
+    sign = query.get("sign", [None])[0]
+    body_json = json.dumps(payload, ensure_ascii=False)
+    masked_endpoint = mask_url(endpoint)
+    return {
+        "method": "POST",
+        "url_masked": masked_endpoint,
+        "headers": {"Content-Type": "application/json; charset=utf-8"},
+        "body": payload,
+        "body_json": body_json,
+        "timestamp": timestamp,
+        "sign": sign,
+        "signed_query": signed_query,
+        "curl_masked": (
+            f"curl -fsS -m 10 -X POST '{masked_endpoint}' "
+            f"-H 'Content-Type: application/json' -d '{body_json.replace(chr(39), chr(39) + chr(92) + chr(39) + chr(39))}'"
+        ),
+    }
+
+
+def _webhook_advice(
+    kind: str,
+    code_val: Any = None,
+    message: str = "",
+    http_status: Optional[int] = None,
+    exc_name: Optional[str] = None,
+    dry_run: bool = False,
+) -> List[str]:
+    tips: List[str] = []
+    if dry_run:
+        tips.extend([
+            "dry_run 仅在本机内存中计算签名并生成请求预览，不会向平台或任何第三方发起网络请求。",
+            "仅允许飞书/Lark、钉钉、企业微信官方 Webhook 域名且必须是 HTTPS 443，其他地址会被拒绝（防 SSRF）。",
+            "飞书加签：以 timestamp(秒) + 换行 + signing_key 作为 HMAC-SHA256 的 key，消息体为空串；钉钉加签：以 signing_key 作为 key，消息体为 timestamp(毫秒) + 换行 + signing_key。",
+            "常见报错排查：加签密钥与机器人后台不一致、服务器时间偏差超过 1 小时、机器人启用了自定义关键词或 IP 白名单、Webhook 对应机器人已被移出群。",
+        ])
+    if exc_name:
+        tips.append(f"网络请求异常（{exc_name}）：检查服务器出站网络/DNS/TLS，或稍后重试；超时上限为 5 秒。")
+    if http_status is not None:
+        if http_status in (401, 403):
+            tips.append(f"HTTP {http_status}：平台拒绝访问，检查代理出站策略或 Webhook 是否被禁用。")
+        elif http_status == 404:
+            tips.append("HTTP 404：Webhook 路径或机器人 token 可能错误，或机器人已被删除/移除。")
+        elif http_status == 429:
+            tips.append("HTTP 429：触发平台频率限制，降低发送频率后重试。")
+        elif not 200 <= http_status < 300:
+            tips.append(f"HTTP {http_status}：平台返回非 2xx，请结合原始 errcode/errmsg 排查。")
+    code = str(code_val) if code_val is not None else ""
+    combined = f"{code} {message}".lower()
+    if kind == "feishu":
+        if code == "19021" or "sign" in combined or "timestamp" in combined:
+            tips.append("飞书 19021/sign 失败：核对机器人「签名校验」密钥是否完全一致，并同步服务器时间（时间戳需在 1 小时内）。")
+        if code == "19022" or "whitelist" in combined or "ip" in combined:
+            tips.append("飞书 19022：机器人配置了 IP 白名单，请把当前服务器出口 IP 加入白名单或关闭该限制。")
+        if code == "19024" or "keyword" in combined:
+            tips.append("飞书 19024/关键词错误：机器人启用了「自定义关键词」，测试消息需包含任一关键词，或关闭关键词校验。")
+        if code in ("9499", "310000") or "bad request" in combined:
+            tips.append("飞书 9499/310000：请求体或安全校验不通过，确认 msg_type=text 且 content.text 非空。")
+    elif kind == "dingtalk":
+        if code == "310000":
+            if "sign" in combined or "关键词" in combined or "keyword" in combined:
+                tips.append("钉钉 310000：可能是加签密钥不匹配或消息未命中自定义关键词；核对加签密钥、时间戳（毫秒）与安全设置。")
+            else:
+                tips.append("钉钉 310000：检查机器人「加签」密钥、自定义关键词与消息内容。")
+        if code in ("300001", "40001", "300005") or "token" in combined or "robot" in combined:
+            tips.append("钉钉 token 无效/机器人不存在：重新复制群机器人 Webhook 地址（access_token 不能出错）。")
+        if code in ("130101", "410100") or "freq" in combined or "limit" in combined:
+            tips.append("钉钉触发限流：每个机器人每分钟最多 20 条消息，请降低发送频率。")
+    else:
+        if code == "93000" or "webhook" in combined or "key" in combined:
+            tips.append("企业微信 93000：Webhook key 无效或机器人已被移除，重新复制群机器人地址。")
+        if code in ("45009", "45033") or "freq" in combined or "limit" in combined:
+            tips.append("企业微信触发频率限制：每个机器人每分钟最多 20 条消息，请降低发送频率。")
+        if code == "40001" or "credential" in combined:
+            tips.append("企业微信 40001：凭据无效，确认 Webhook key 完整且机器人未被停用。")
+    if not dry_run and not exc_name and (http_status is None or 200 <= http_status < 300) and code_val is None:
+        tips.append("平台未返回 errcode/code，HTTP 2xx 按成功处理；若群内未收到消息，请检查机器人是否被移出群或被安全设置拦截。")
+    if not tips:
+        tips.append("请求未通过平台业务校验：请对照平台返回的 errcode/code/errmsg 检查加签、关键词与 Webhook 地址。")
+    return tips
 
 
 def render_badge_svg(label: str, state: str) -> str:
@@ -159,6 +275,7 @@ class PulseWatchApp:
         self.limiter = RateLimiter()
         self.started_at = time.time()
         self._sandboxes: Dict[str, Dict[str, Any]] = {}
+        self.webhook_test_opener: Optional[Callable[[str, bytes, float], Tuple[int, str]]] = None
         self._pages = {r: render_page(self.base_url, __version__, r).encode("utf-8") for r in SEO_ROUTES}
 
 
@@ -238,6 +355,128 @@ class PulseWatchApp:
                 "ping_count": rec["ping_count"],
                 "last_ping_ts": now_ts,
             }
+
+    def handle_webhook_test(self, body: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
+        """Stateless webhook signing preview / test send.
+
+        Inputs stay in memory only: nothing is written to SQLite, files or logs.
+        Every surfaced URL is masked; only official HTTPS hosts pass validation.
+        """
+        kind = str(body.get("kind", "")).strip().lower()
+        mode = str(body.get("mode", "dry_run")).strip()
+        if mode not in WEBHOOK_TEST_MODES:
+            raise ValidationError("mode must be dry_run or send")
+        url = validate_webhook_url(kind, str(body.get("url", body.get("target_url", ""))))
+        secret = str(body.get("secret", "") or "").strip()
+        if len(secret) > 256:
+            raise ValidationError("secret too long (max 256 chars)")
+        text = str(body.get("text", "") or "").strip() or "PulseWatch webhook test message"
+        if len(text) > WEBHOOK_TEST_MAX_TEXT:
+            raise ValidationError(f"text too long (max {WEBHOOK_TEST_MAX_TEXT} chars)")
+        masked = mask_url(url)
+        if mode == "dry_run":
+            now = time.time()
+            notifier = _make_webhook_test_notifier(
+                kind, url, secret, opener=self.webhook_test_opener, clock=lambda: now
+            )
+            payload = notifier.build_payload(text)
+            endpoint = notifier.endpoint()
+            preview = _webhook_request_preview(kind, url, secret, payload, endpoint)
+            return 200, {
+                "ok": True,
+                "success": True,
+                "mode": "dry_run",
+                "channel": kind,
+                "masked_url": masked,
+                "request": preview,
+                "troubleshooting": _webhook_advice(kind, dry_run=True),
+            }
+
+        notifier = _make_webhook_test_notifier(kind, url, secret, opener=self.webhook_test_opener)
+        payload = notifier.build_payload(text)
+        body_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        endpoint = notifier.endpoint()
+        preview = _webhook_request_preview(kind, url, secret, payload, endpoint)
+
+        status: Optional[int] = None
+        response_text = ""
+        exc_name: Optional[str] = None
+        try:
+            raw_status, raw_text = notifier.opener(endpoint, body_bytes, WEBHOOK_TEST_TIMEOUT)
+            status = int(raw_status)
+            response_text = raw_text if isinstance(raw_text, str) else str(raw_text or "")
+        except urllib.error.HTTPError as exc:
+            status = int(exc.code)
+            try:
+                if exc.fp is not None:
+                    response_text = exc.read(65536).decode("utf-8", "replace")
+            except Exception:
+                response_text = ""
+        except Exception as exc:
+            exc_name = type(exc).__name__
+
+        data: Dict[str, Any] = {}
+        try:
+            parsed = json.loads(response_text) if response_text else {}
+            if isinstance(parsed, dict):
+                data = parsed
+        except ValueError:
+            data = {}
+
+        def _mask_links(value: str) -> str:
+            return re.sub(r"https?://[^\s\"']+", "***", value)[:200]
+
+        platform_raw: Dict[str, Any] = {}
+        for key in ("errcode", "errmsg", "code", "msg", "StatusCode", "StatusMessage"):
+            if key in data:
+                val = data[key]
+                platform_raw[key] = val if isinstance(val, (int, float, bool)) else _mask_links(str(val))
+        code_key: Optional[str] = None
+        code_val: Any = None
+        for key in ("errcode", "code", "StatusCode"):
+            if key in platform_raw:
+                code_key = key
+                code_val = platform_raw[key]
+                break
+        platform_msg = ""
+        for key in ("errmsg", "msg", "StatusMessage"):
+            if key in data:
+                platform_msg = _mask_links(str(data[key]))
+                break
+
+        business_error = _business_error(response_text) if response_text else None
+        if exc_name:
+            success, error = False, exc_name
+        elif status is None or not 200 <= status < 300:
+            success, error = False, f"http_status_{status}"
+        elif business_error:
+            success, error = False, _mask_links(business_error)
+        else:
+            success, error = True, None
+
+        result: Dict[str, Any] = {
+            "ok": True,
+            "success": success,
+            "mode": "send",
+            "channel": kind,
+            "masked_url": masked,
+            "http_status": status,
+            "platform_code_key": code_key,
+            "platform_code": code_val,
+            "platform_message": platform_msg,
+            "platform_raw": platform_raw,
+            "error": error,
+            "request": preview,
+            "troubleshooting": _webhook_advice(
+                kind,
+                code_val=code_val,
+                message=platform_msg,
+                http_status=status,
+                exc_name=exc_name,
+                dry_run=False,
+            ),
+        }
+        return 200, result
 
     def build_notifiers(self, user_id: int) -> List[Notifier]:
         channels = self.store.list_channels(user_id)
@@ -464,6 +703,17 @@ def _make_handler(app: PulseWatchApp):
                 if not self._rate_check("sandbox_create", 10, 3600):
                     return
                 return self._send_json(201, app.create_sandbox())
+            if path == "/api/webhook-test":
+                if not self._rate_check("webhook_test", WEBHOOK_TEST_RATE_LIMIT, WEBHOOK_TEST_RATE_WINDOW_S):
+                    return
+                body, err = self._read_json()
+                if err:
+                    return self._send_json(err[0], {"ok": False, "error": err[1]})
+                try:
+                    status_code, payload = app.handle_webhook_test(body)
+                except ValidationError as exc:
+                    return self._send_json(400, {"ok": False, "error": str(exc)})
+                return self._send_json(status_code, payload)
             if path == "/api/cron-check":
                 if not self._rate_check("cron", 30, 60):
                     return

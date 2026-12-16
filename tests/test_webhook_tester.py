@@ -1,0 +1,588 @@
+"""Tests for the stateless /api/webhook-test debugger and /webhook-tester page."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import http.client
+import json
+import logging
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.parse
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from pulsewatch import notifiers as n  # noqa: E402
+from pulsewatch.ui import render_index, render_page  # noqa: E402
+from pulsewatch.web import create_server  # noqa: E402
+
+BASE = "https://hook.kogasa.xyz"
+
+NODE_HARNESS = r"""
+const elements = new Map();
+function el(id) {
+  if (!elements.has(id)) {
+    elements.set(id, {
+      id,
+      style: { display: "" },
+      dataset: {},
+      classList: { add() {}, remove() {}, contains() { return false; } },
+      innerHTML: "",
+      textContent: "",
+      value: "",
+      disabled: false,
+      onclick: null,
+      onchange: null,
+      focus() { globalThis.__focused = id; },
+      click() { if (typeof this.onclick === "function") this.onclick(); },
+      previousElementSibling: { textContent: "" },
+    });
+  }
+  return elements.get(id);
+}
+globalThis.__tabClicked = null;
+globalThis.document = {
+  documentElement: { lang: "zh-CN" },
+  getElementById: (id) => el(id),
+  querySelectorAll: () => [],
+  querySelector: (sel) => ({ click() { globalThis.__tabClicked = sel; } }),
+};
+globalThis.navigator = { language: "en-US" };
+globalThis.location = { search: "?lang=en" };
+globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+
+__INLINE_SCRIPT__
+
+let mode = "dry";
+globalThis.fetch = async (url, opts) => {
+  const body = JSON.parse((opts && opts.body) || "{}");
+  if (url !== "/api/webhook-test") {
+    return { status: 404, json: async () => ({ ok: false, error: "not found" }) };
+  }
+  if (mode === "dry" || mode === "send_ok") {
+    return {
+      status: 200,
+      json: async () => ({
+        ok: true,
+        success: true,
+        mode: body.mode,
+        channel: body.kind,
+        masked_url: "https://open.feishu.cn/***",
+        http_status: body.mode === "send" ? 200 : null,
+        platform_code_key: body.mode === "send" ? "errcode" : null,
+        platform_code: body.mode === "send" ? 0 : null,
+        platform_message: "",
+        request: {
+          method: "POST",
+          url_masked: "https://open.feishu.cn/***",
+          headers: { "Content-Type": "application/json; charset=utf-8" },
+          body_json: JSON.stringify({ msg_type: "text", content: { text: body.text } }),
+          signed_query: "timestamp=1700000000&sign=abc%2Bdef",
+        },
+        troubleshooting: ["dry-run tip"],
+      }),
+    };
+  }
+  return {
+    status: 200,
+    json: async () => ({
+      ok: true,
+      success: false,
+      mode: "send",
+      channel: body.kind,
+      masked_url: "https://open.feishu.cn/***",
+      http_status: 200,
+      platform_code_key: "errcode",
+      platform_code: 19021,
+      platform_message: "sign match fail",
+      error: "errcode_19021: sign match fail",
+      request: { method: "POST", url_masked: "https://open.feishu.cn/***", body_json: "{}", signed_query: "" },
+      troubleshooting: ["check signing secret"],
+    }),
+  };
+};
+
+function assert(cond, msg) { if (!cond) { throw new Error(msg); } }
+
+(async () => {
+  assert(lang === "en", "expected English boot");
+  el("whKind").value = "feishu";
+  el("whUrl").value = "https://open.feishu.cn/open-apis/bot/v2/hook/TOKEN123";
+  el("whSecret").value = "SECdemo";
+  el("whText").value = "hello from test";
+
+  await runWhTest("dry_run");
+  assert(el("whCta").style.display === "block", "CTA must show after dry-run success");
+  assert(el("whResult").textContent.includes("DRY RUN OK"), "dry-run preview missing");
+  assert(el("whResult").textContent.includes("Signed query: timestamp="), "signed query missing");
+
+  mode = "send_fail";
+  await runWhTest("send");
+  assert(el("whCta").style.display === "none", "CTA must hide after failed send");
+  assert(el("whResult").textContent.includes("SEND FAILED"), "failed send not rendered");
+  assert(el("whResult").textContent.includes("19021"), "platform code missing");
+
+  mode = "send_ok";
+  await runWhTest("send");
+  assert(el("whCta").style.display === "block", "CTA must show after successful send");
+  assert(el("whResult").textContent.includes("SEND OK"), "successful send not rendered");
+  const curl = whCurl();
+  assert(curl.includes("https://open.feishu.cn/open-apis/bot/v2/hook/TOKEN123?timestamp="),
+    "curl copy must use user URL + signed query: " + curl);
+
+  el("whConnectBtn").onclick();
+  assert(globalThis.__tabClicked === '.tab[data-tab="console"]', "CTA must open console tab");
+  assert(el("chanKind").value === "feishu", "channel kind not prefilled");
+  assert(el("chanUrl").value === "https://open.feishu.cn/open-apis/bot/v2/hook/TOKEN123", "channel URL not prefilled");
+  assert(el("chanSecret").value === "SECdemo", "channel secret not prefilled");
+
+  console.log("PASS");
+})().catch((err) => { console.error(err.message); process.exit(1); });
+"""
+
+
+class WebhookSignatureTests(unittest.TestCase):
+    def test_feishu_hmac_sha256_algorithm(self):
+        timestamp = "1700000000"
+        signing_key = "SECfeishu-demo"
+        expected = base64.b64encode(
+            hmac.new(f"{timestamp}\n{signing_key}".encode("utf-8"), b"", hashlib.sha256).digest()
+        ).decode()
+        self.assertEqual(n.feishu_sign(timestamp, signing_key), expected)
+        # The key/message roles differ from DingTalk.
+        self.assertNotEqual(n.feishu_sign(timestamp, signing_key), n.dingtalk_sign(timestamp, signing_key))
+
+        opener_calls = []
+
+        def opener(url, data, timeout):
+            opener_calls.append((url, data, timeout))
+            return 200, '{"errcode":0}'
+
+        notifier = n.FeishuNotifier(
+            "https://open.feishu.cn/open-apis/bot/v2/hook/tok",
+            secret=signing_key,
+            opener=opener,
+            clock=lambda: 1700000000.9,
+        )
+        self.assertTrue(notifier.send("hi").ok)
+        endpoint = opener_calls[0][0]
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(endpoint).query)
+        self.assertEqual(query["timestamp"][0], "1700000000")
+        self.assertEqual(query["sign"][0], expected)
+        self.assertEqual(opener_calls[0][2], 5.0)
+
+    def test_dingtalk_hmac_sha256_algorithm(self):
+        timestamp = "1700000000500"
+        demo_key = "SECdingtalk-demo"
+        expected = base64.b64encode(
+            hmac.new(demo_key.encode("utf-8"), f"{timestamp}\n{demo_key}".encode("utf-8"), hashlib.sha256).digest()
+        ).decode()
+        self.assertEqual(n.dingtalk_sign(timestamp, demo_key), expected)
+        opener_calls = []
+
+        def opener(url, data, timeout):
+            opener_calls.append((url, data, timeout))
+            return 200, '{"errcode":0}'
+
+        notifier = n.DingTalkNotifier(
+            "https://oapi.dingtalk.com/robot/send?access_token=tok",
+            secret=demo_key,
+            opener=opener,
+            clock=lambda: 1700000000.5,
+        )
+        self.assertTrue(notifier.send("hi").ok)
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(opener_calls[0][0]).query)
+        self.assertEqual(query["timestamp"][0], timestamp)
+        self.assertEqual(query["sign"][0], expected)
+
+
+class WebhookTesterApiTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmpdir = tempfile.TemporaryDirectory()
+        self.db_path = os.path.join(self.tmpdir.name, "pw-test.db")
+        self.server, self.app = create_server(
+            host="127.0.0.1", port=0, db_path=self.db_path, base_url="http://127.0.0.1"
+        )
+        self.port = self.server.server_address[1]
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self.app.close()
+        self.tmpdir.cleanup()
+
+    def req(self, method: str, path: str, body=None, headers=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        hdrs = dict(headers or {})
+        raw = None
+        if body is not None:
+            raw = json.dumps(body).encode("utf-8")
+            hdrs.setdefault("Content-Type", "application/json")
+        conn.request(method, path, body=raw, headers=hdrs)
+        resp = conn.getresponse()
+        data = resp.read()
+        resp_headers = dict(resp.getheaders())
+        conn.close()
+        return resp.status, resp_headers, data
+
+    def _table_counts(self):
+        names = [
+            row[0]
+            for row in self.app.store.conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+        ]
+        return {name: self.app.store.conn.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()[0] for name in names}
+
+    def test_dry_run_feishu_preview_is_masked_and_never_persisted(self):
+        calls = []
+
+        def opener(url, data, timeout):
+            calls.append((url, data, timeout))
+            raise AssertionError("dry-run must not make network requests")
+
+        self.app.webhook_test_opener = opener
+        before = self._table_counts()
+        files_before = sorted(os.listdir(self.tmpdir.name))
+        logs = []
+
+        class Capture(logging.Handler):
+            def emit(self, record):
+                logs.append(record.getMessage())
+
+        handler = Capture()
+        logging.getLogger("pulsewatch.web").addHandler(handler)
+        try:
+            code, _, raw = self.req(
+                "POST",
+                "/api/webhook-test",
+                {
+                    "kind": "feishu",
+                    "mode": "dry_run",
+                    "url": "https://open.feishu.cn/open-apis/bot/v2/hook/SUPERTOKEN",
+                    "secret": "SECfeishu-demo",
+                    "text": "hello webhook",
+                },
+            )
+        finally:
+            logging.getLogger("pulsewatch.web").removeHandler(handler)
+
+        self.assertEqual(code, 200)
+        self.assertEqual(calls, [])
+        text = raw.decode("utf-8")
+        data = json.loads(text)
+        self.assertTrue(data["ok"])
+        self.assertTrue(data["success"])
+        self.assertEqual(data["mode"], "dry_run")
+        self.assertEqual(data["channel"], "feishu")
+        self.assertEqual(data["masked_url"], "https://open.feishu.cn/***")
+        self.assertNotIn("SUPERTOKEN", text)
+        self.assertNotIn("SECfeishu-demo", text)
+        req = data["request"]
+        self.assertEqual(req["method"], "POST")
+        self.assertEqual(req["url_masked"], "https://open.feishu.cn/***")
+        self.assertEqual(req["body"], {"msg_type": "text", "content": {"text": "hello webhook"}})
+        query = urllib.parse.parse_qs(req["signed_query"])
+        timestamp = query["timestamp"][0]
+        expected_sign = base64.b64encode(
+            hmac.new(f"{timestamp}\nSECfeishu-demo".encode("utf-8"), b"", hashlib.sha256).digest()
+        ).decode()
+        self.assertEqual(query["sign"][0], expected_sign)
+        self.assertEqual(req["sign"], expected_sign)
+        self.assertTrue(data["troubleshooting"])
+        self.assertTrue(any("dry_run" in item for item in data["troubleshooting"]))
+
+        # Nothing written to SQLite or the DB file; logs contain no user inputs.
+        self.assertEqual(before, self._table_counts())
+        with open(self.db_path, "rb") as fh:
+            db_bytes = fh.read()
+        self.assertNotIn(b"SUPERTOKEN", db_bytes)
+        self.assertNotIn(b"SECfeishu-demo", db_bytes)
+        self.assertNotIn(b"hello webhook", db_bytes)
+        log_text = "\n".join(logs)
+        self.assertNotIn("SUPERTOKEN", log_text)
+        self.assertNotIn("SECfeishu-demo", log_text)
+        self.assertNotIn("hello webhook", log_text)
+        self.assertEqual(sorted(os.listdir(self.tmpdir.name)), files_before)
+
+    def test_dry_run_dingtalk_and_wecom_previews(self):
+        code, _, raw = self.req(
+            "POST",
+            "/api/webhook-test",
+            {
+                "kind": "dingtalk",
+                "mode": "dry_run",
+                "url": "https://oapi.dingtalk.com/robot/send?access_token=DINGTOKEN",
+                "secret": "SECding-demo",
+            },
+            headers={"CF-Connecting-IP": "203.0.113.11"},
+        )
+        self.assertEqual(code, 200)
+        text = raw.decode("utf-8")
+        self.assertNotIn("DINGTOKEN", text)
+        self.assertNotIn("SECding-demo", text)
+        data = json.loads(text)
+        req = data["request"]
+        self.assertEqual(req["body"], {"msgtype": "text", "text": {"content": "PulseWatch webhook test message"}})
+        query = urllib.parse.parse_qs(req["signed_query"])
+        timestamp = query["timestamp"][0]
+        expected = base64.b64encode(
+            hmac.new(b"SECding-demo", f"{timestamp}\nSECding-demo".encode("utf-8"), hashlib.sha256).digest()
+        ).decode()
+        self.assertEqual(query["sign"][0], expected)
+        self.assertGreater(int(timestamp), 1_000_000_000_000)
+
+        code, _, raw = self.req(
+            "POST",
+            "/api/webhook-test",
+            {
+                "kind": "wecom",
+                "mode": "dry_run",
+                "url": "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=WECOMKEY",
+            },
+            headers={"CF-Connecting-IP": "203.0.113.12"},
+        )
+        self.assertEqual(code, 200)
+        text = raw.decode("utf-8")
+        self.assertNotIn("WECOMKEY", text)
+        data = json.loads(text)
+        self.assertEqual(data["request"]["signed_query"], "")
+        self.assertEqual(data["request"]["body"], {"msgtype": "text", "text": {"content": "PulseWatch webhook test message"}})
+
+    def test_ssrf_whitelist_rejects_non_official_and_plain_http(self):
+        bad_cases = [
+            ("feishu", "https://evil.example.com/hook"),
+            ("feishu", "https://open.feishu.cn.evil.com/hook"),
+            ("feishu", "http://open.feishu.cn/open-apis/bot/v2/hook/x"),
+            ("feishu", "https://open.feishu.cn:8443/open-apis/bot/v2/hook/x"),
+            ("wecom", "https://169.254.169.254/latest/meta-data"),
+            ("wecom", "https://open.feishu.cn/open-apis/bot/v2/hook/x"),
+            ("dingtalk", "https://oapi.dingtalk.com/"),
+        ]
+        for idx, (kind, url) in enumerate(bad_cases):
+            code, _, raw = self.req(
+                "POST",
+                "/api/webhook-test",
+                {"kind": kind, "mode": "dry_run", "url": url},
+                headers={"CF-Connecting-IP": f"203.0.113.{20 + idx}"},
+            )
+            self.assertEqual(code, 400, (kind, url))
+            self.assertFalse(json.loads(raw)["ok"], (kind, url))
+        # Lark is explicitly allowed as an official Feishu host.
+        code, _, raw = self.req(
+            "POST",
+            "/api/webhook-test",
+            {
+                "kind": "feishu",
+                "mode": "dry_run",
+                "url": "https://open.larksuite.com/open-apis/bot/v2/hook/larktoken",
+                "secret": "SEClark",
+            },
+            headers={"CF-Connecting-IP": "203.0.113.31"},
+        )
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(raw)["masked_url"], "https://open.larksuite.com/***")
+
+    def test_per_ip_rate_limit_six_per_minute(self):
+        ip = "203.0.113.50"
+        payload = {
+            "kind": "wecom",
+            "mode": "dry_run",
+            "url": "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=demo",
+        }
+        headers = {"CF-Connecting-IP": ip}
+        for i in range(6):
+            code, _, _ = self.req("POST", "/api/webhook-test", payload, headers=headers)
+            self.assertEqual(code, 200, i)
+        code, _, raw = self.req("POST", "/api/webhook-test", payload, headers=headers)
+        self.assertEqual(code, 429)
+        self.assertFalse(json.loads(raw)["ok"])
+        # Another IP still has its own quota.
+        code, _, _ = self.req(
+            "POST", "/api/webhook-test", payload, headers={"CF-Connecting-IP": "203.0.113.51"}
+        )
+        self.assertEqual(code, 200)
+
+    def test_send_mode_returns_raw_platform_code_and_advice(self):
+        captured = []
+
+        def ok_opener(url, data, timeout):
+            captured.append((url, data, timeout))
+            return 200, '{"errcode":0,"errmsg":"ok"}'
+
+        self.app.webhook_test_opener = ok_opener
+        code, _, raw = self.req(
+            "POST",
+            "/api/webhook-test",
+            {
+                "kind": "feishu",
+                "mode": "send",
+                "url": "https://open.feishu.cn/open-apis/bot/v2/hook/SENDTOKEN",
+                "secret": "SECsend-demo",
+                "text": "live test",
+            },
+        )
+        self.assertEqual(code, 200)
+        text = raw.decode("utf-8")
+        self.assertNotIn("SENDTOKEN", text)
+        self.assertNotIn("SECsend-demo", text)
+        data = json.loads(text)
+        self.assertTrue(data["ok"])
+        self.assertTrue(data["success"])
+        self.assertEqual(data["platform_code_key"], "errcode")
+        self.assertEqual(data["platform_code"], 0)
+        self.assertEqual(data["platform_raw"]["errcode"], 0)
+        self.assertEqual(data["http_status"], 200)
+        self.assertEqual(captured[0][2], 5.0)
+        self.assertIn("timestamp=", captured[0][0])
+        self.assertIn("sign=", captured[0][0])
+        self.assertEqual(json.loads(captured[0][1]), {"msg_type": "text", "content": {"text": "live test"}})
+        self.assertTrue(data["troubleshooting"])
+
+        def bad_opener(url, data, timeout):
+            return 200, '{"errcode":19021,"errmsg":"sign match fail https://open.feishu.cn/hook/leak"}'
+
+        self.app.webhook_test_opener = bad_opener
+        code, _, raw = self.req(
+            "POST",
+            "/api/webhook-test",
+            {
+                "kind": "feishu",
+                "mode": "send",
+                "url": "https://open.feishu.cn/open-apis/bot/v2/hook/SENDTOKEN2",
+                "secret": "SECsend-demo",
+            },
+            headers={"CF-Connecting-IP": "203.0.113.61"},
+        )
+        self.assertEqual(code, 200)
+        text = raw.decode("utf-8")
+        self.assertNotIn("SENDTOKEN2", text)
+        self.assertNotIn("https://open.feishu.cn/hook/leak", text)
+        data = json.loads(text)
+        self.assertFalse(data["success"])
+        self.assertEqual(data["platform_code"], 19021)
+        self.assertIn("errcode_19021", data["error"])
+        self.assertTrue(any("19021" in tip for tip in data["troubleshooting"]))
+
+        def boom(url, data, timeout):
+            raise RuntimeError("https://open.feishu.cn/open-apis/bot/v2/hook/NETTOKEN failed")
+
+        self.app.webhook_test_opener = boom
+        code, _, raw = self.req(
+            "POST",
+            "/api/webhook-test",
+            {
+                "kind": "feishu",
+                "mode": "send",
+                "url": "https://open.feishu.cn/open-apis/bot/v2/hook/NETTOKEN",
+            },
+            headers={"CF-Connecting-IP": "203.0.113.62"},
+        )
+        self.assertEqual(code, 200)
+        text = raw.decode("utf-8")
+        self.assertNotIn("NETTOKEN", text)
+        data = json.loads(text)
+        self.assertFalse(data["success"])
+        self.assertEqual(data["error"], "RuntimeError")
+        self.assertTrue(any("RuntimeError" in tip for tip in data["troubleshooting"]))
+
+    def test_validation_rejects_bad_mode_and_overlong_text(self):
+        base = {
+            "kind": "wecom",
+            "mode": "nope",
+            "url": "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=demo",
+        }
+        code, _, raw = self.req(
+            "POST", "/api/webhook-test", base, headers={"CF-Connecting-IP": "203.0.113.70"}
+        )
+        self.assertEqual(code, 400)
+        self.assertFalse(json.loads(raw)["ok"])
+        long_payload = dict(base, mode="dry_run", text="x" * 501)
+        code, _, raw = self.req(
+            "POST", "/api/webhook-test", long_payload, headers={"CF-Connecting-IP": "203.0.113.71"}
+        )
+        self.assertEqual(code, 400)
+        self.assertIn("text too long", json.loads(raw)["error"])
+
+
+class WebhookTesterPageTests(unittest.TestCase):
+    def test_route_ships_form_cta_and_english_seo(self):
+        page = render_page(BASE, "0.2.2", "/webhook-tester")
+        self.assertIn('<link rel="canonical" href="https://hook.kogasa.xyz/webhook-tester">', page)
+        self.assertIn("Free Feishu / DingTalk / WeCom Webhook Tester", page)
+        self.assertIn("Debug Feishu, DingTalk & WeCom Webhooks", page)
+        for marker in (
+            'id="whKind"',
+            'id="whUrl"',
+            'id="whSecret"',
+            'id="whText"',
+            'id="whDryBtn"',
+            'id="whSendBtn"',
+            'id="whCopyBtn"',
+            'id="whResult"',
+            'id="whCta"',
+            'id="whConnectBtn"',
+        ):
+            self.assertIn(marker, page, marker)
+        self.assertIn(
+            "通道已打通 → 一键将此告警通道接入 PulseWatch 定时任务心跳监控（免费 3 位 / Pro 50 位 ¥9.9/月）",
+            page,
+        )
+        # Homepage navigation links to the new tool page.
+        self.assertIn('href="/webhook-tester"', render_index(BASE, "0.2.2"))
+
+    def test_sitemap_and_route_http_200(self):
+        server, app = create_server(host="127.0.0.1", port=0, db_path=":memory:", base_url="http://127.0.0.1")
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            conn.request("GET", "/webhook-tester")
+            resp = conn.getresponse()
+            body = resp.read()
+            self.assertEqual(resp.status, 200)
+            self.assertIn(b'id="whDryBtn"', body)
+            self.assertIn("通道已打通 → 一键将此告警通道接入 PulseWatch".encode("utf-8"), body)
+            conn.request("GET", "/sitemap.xml")
+            resp = conn.getresponse()
+            sitemap = resp.read()
+            self.assertEqual(resp.status, 200)
+            self.assertIn(b"<loc>http://127.0.0.1/webhook-tester</loc>", sitemap)
+            conn.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+            app.close()
+
+    @unittest.skipUnless(shutil.which("node"), "node is required to run the page script")
+    def test_page_behavior_in_node(self):
+        page = render_page(BASE, "0.2.2", "/webhook-tester")
+        start = page.rindex("<script>") + len("<script>")
+        end = page.rindex("</script>")
+        script = page[start:end]
+        harness = NODE_HARNESS.replace("__INLINE_SCRIPT__", script)
+        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as fh:
+            fh.write(harness)
+            path = fh.name
+        try:
+            proc = subprocess.run(
+                [shutil.which("node"), path], capture_output=True, text=True, timeout=60
+            )
+        finally:
+            os.unlink(path)
+        self.assertEqual(proc.returncode, 0, f"node harness failed:\n{proc.stderr}\n{proc.stdout}")
+        self.assertIn("PASS", proc.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

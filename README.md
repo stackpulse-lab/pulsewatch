@@ -16,6 +16,7 @@ PulseWatch 给 cron、systemd timer 和 CI 任务加一条「死了会叫你」�
 | <https://hook.kogasa.xyz/cron-dst-checker> | 5 字段 Cron 解析、未来触发、永不触发、DST 漏跑/双跑 |
 | <https://hook.kogasa.xyz/systemd-oncalendar-checker> | `OnCalendar=` 解析、快捷写法、星期与日期语义 |
 | <https://hook.kogasa.xyz/dead-mans-switch> | 心跳监控说明与免费 3 个监控位入口 |
+| <https://hook.kogasa.xyz/webhook-tester> | 飞书 / 钉钉 / 企业微信 Webhook 在线调试、HMAC-SHA256 加签验签与发送测试 |
 
 ---
 
@@ -63,6 +64,7 @@ PulseWatch 给 cron、systemd timer 和 CI 任务加一条「死了会叫你」�
   Quartz `L/W/#` 显式报错、DST gap/overlap 提示；体检成功后直接给出「加一条心跳」入口，
   并把表达式预填到监控名，避免「体检通过就以为任务真的会跑」。
 - **免登录即用**：体检不需要注册；首页还提供 **免注册 24 小时临时心跳沙盒**（`POST /api/sandbox` → `curl /ping/try_...` → `GET /api/sandbox/<token>` 实时确认），先看到绿灯再决定是否创建 `pwk_` 工作区。
+- **Webhook 在线调试**：`/webhook-tester` 支持飞书 / Lark / 钉钉 / 企业微信群机器人，dry-run 本地计算 HMAC-SHA256 签名并返回请求预览（不发外网），或真实发送测试消息并展示平台原始 `errcode`/`code` 与中文排查建议；调试通过后可一键带入控制台告警通道。
 - **实时徽章**：`/badge/<token>.svg`，无需登录，可直接嵌入 README。
 - **双语控制台**：中文 / English 一键切换，动态列表、空状态与操作按钮随语言重绘；
   Pro 激活成功后清空输入框、展示到期日（UTC）并给出「配告警通道 → 建心跳监控」下一步引导。
@@ -111,6 +113,7 @@ PulseWatch 给 cron、systemd timer 和 CI 任务加一条「死了会叫你」�
 | `GET /ping/<token>` · `POST /ping/<token>` | 上报心跳 | 200 `status=up`；未知 token 404；暂停 409 |
 | `GET /badge/<token>.svg` | SVG 状态徽章 | `no-store`；未知 token 显示 `UNKNOWN` |
 | `POST /api/cron-check` | 在线体检 | `{"kind":"cron|systemd","expr":"...","tz":"Asia/Shanghai","count":5}` |
+| `POST /api/webhook-test` | 免登录 Webhook 调试 | `{"kind":"feishu|dingtalk|wecom","url":"https://...","secret":"","text":"","mode":"dry_run|send"}`；无状态、不落库，返回掩码 URL、签名与排查建议 |
 | `POST /api/sandbox` · `GET /api/sandbox/<token>` | 免注册临时心跳沙盒 | 24h TTL、内存态；`try_` 前缀 token 只接受 `/ping`，不建工作区 |
 | `POST /api/workspaces` | 创建免费工作区 | `{"email":"..."}` → 一次性 `workspace_key` |
 | `POST /api/login` · `/api/logout` | 恢复/退出控制台 | `{"workspace_key":"pwk_..."}` |
@@ -122,7 +125,7 @@ PulseWatch 给 cron、systemd timer 和 CI 任务加一条「死了会叫你」�
 | `DELETE /api/channels/<id>` | 移除通道 | 需登录 |
 | `POST /api/license` | 激活 Pro | `{"key":"pw1...."}` |
 
-限流（按 IP）：ping 60 次/分、徽章 120 次/分、体检 30 次/分、
+限流（按 IP）：ping 60 次/分、徽章 120 次/分、体检 30 次/分、Webhook 调试 6 次/分、
 控制台 API 60 次/分、登录 20 次/分、注册 5 次/小时。请求体上限 16 KB。
 
 ## 自部署（单机 5 分钟）
@@ -254,18 +257,21 @@ DST 影响的是「任务该在几点跑」，请用在线 Cron/systemd 体检�
 - 响应带 `X-Content-Type-Options`、`X-Frame-Options: DENY`、CSP 等安全头。
 - Webhook 目标做官方域名白名单校验；库内只保存掩码后的目标
   （`scheme://host/***`），异常只记录类型名，不回显 URL 或响应体。
+- `/api/webhook-test` 为无状态接口：URL、加签密钥与测试消息只在内存中计算，
+  不写入 SQLite/文件/应用日志，超时 5 秒，返回体与日志仅出现掩码链接。
 - 仓库不包含任何密钥；`*.db`、`.env` 已在 `.gitignore` 中排除。
 
 ## 开发与测试
 
 ```bash
-python3 run_tests.py     # 纯标准库 unittest，当前 101 个测试
+python3 run_tests.py     # 纯标准库 unittest，当前 112 个测试
 ```
 
 覆盖：License 签发/篡改/过期/缺密钥、免费 3 与 Pro 50 配额、项目归属、
 级联删除、状态机边界（准点/迟到/丢失/恢复）、暂停、防重复告警、
-三类 Webhook 载荷与钉钉加签、URL/邮箱脱敏、投递失败落库、
-HTTP 端到端（ping/徽章/控制台/安全头与限流）、SEO 路由与打包元数据。
+三类 Webhook 载荷与飞书/钉钉 HMAC-SHA256 加签、URL/邮箱脱敏、投递失败落库、
+HTTP 端到端（ping/徽章/控制台/安全头与限流）、Webhook 调试器（SSRF 白名单、
+6 次/分限流、dry-run 不落盘与 send 原始错误码）、SEO 路由与打包元数据。
 
 ## 路线图
 
@@ -291,5 +297,7 @@ webhooks; live SVG badges at `/badge/<token>.svg`. Pro (50 monitors) is an
 offline HMAC license bound to the buyer's email. Self-host with
 `python3 -m pulsewatch.web --host 127.0.0.1 --port 8787 --db /var/lib/pulsewatch/pulsewatch.db --base-url https://pulse.example.com`.
 Free online Cron / systemd / DST checker: <https://hook.kogasa.xyz/cron-dst-checker>.
+Free Feishu / DingTalk / WeCom webhook tester & HMAC sign checker:
+<https://hook.kogasa.xyz/webhook-tester>.
 
 License: MIT · StackPulse Lab / 栈脉工坊

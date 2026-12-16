@@ -9,8 +9,14 @@ the project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - Dedicated SEO landing routes `/cron-dst-checker`,
-  `/systemd-oncalendar-checker` and `/dead-mans-switch`, plus a 4-URL
-  `sitemap.xml` and canonical links.
+  `/systemd-oncalendar-checker`, `/dead-mans-switch` and `/webhook-tester`,
+  plus a 5-URL `sitemap.xml` and canonical links.
+- Free stateless webhook tester (`/webhook-tester` + `POST /api/webhook-test`)
+  for Feishu / Lark / DingTalk / WeCom bots: dry-run HMAC-SHA256 signature
+  preview or live test send with raw platform errcode/code, official-host
+  SSRF allowlist, 6 req/min/IP rate limit, masked links and no persistence.
+- `FeishuNotifier` now supports Feishu custom-bot HMAC-SHA256 signing
+  (`timestamp\nsecret` as key, empty body), alongside DingTalk signing.
 - Complete English translations for the console and pricing tabs, and automatic
   language detection for non-Chinese browsers (`?lang=en` still wins).
 - GitHub Actions CI matrix on Python 3.9–3.13.

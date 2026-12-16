@@ -134,8 +134,46 @@ def _business_error(response_text: str) -> Optional[str]:
     return None
 
 
+def _append_signature(url: str, timestamp: str, sign: str) -> str:
+    separator = "&" if "?" in url else "?"
+    return f"{url}{separator}timestamp={timestamp}&sign={sign}"
+
+
+def feishu_sign(timestamp: str, secret: str) -> str:
+    """Feishu custom-bot HMAC-SHA256: key = timestamp + "\\n" + secret, empty body."""
+    key = f"{timestamp}\n{secret}".encode("utf-8")
+    return base64.b64encode(hmac.new(key, b"", hashlib.sha256).digest()).decode("ascii")
+
+
+def dingtalk_sign(timestamp: str, secret: str) -> str:
+    """DingTalk custom-bot HMAC-SHA256: key = secret, body = timestamp + "\\n" + secret."""
+    string_to_sign = f"{timestamp}\n{secret}".encode("utf-8")
+    return base64.b64encode(
+        hmac.new(secret.encode("utf-8"), string_to_sign, hashlib.sha256).digest()
+    ).decode("ascii")
+
+
 class FeishuNotifier(WebhookNotifier):
     channel = "feishu"
+
+    def __init__(
+        self,
+        url: str,
+        secret: Optional[str] = None,
+        opener: Optional[Opener] = None,
+        timeout: float = 5.0,
+        clock: Callable[[], float] = time.time,
+    ):
+        super().__init__(url, opener=opener, timeout=timeout)
+        self.secret = secret
+        self.clock = clock
+
+    def endpoint(self) -> str:
+        if not self.secret:
+            return self.url
+        timestamp = str(int(self.clock()))
+        sign = urllib.parse.quote_plus(feishu_sign(timestamp, self.secret))
+        return _append_signature(self.url, timestamp, sign)
 
     def build_payload(self, text: str) -> Dict[str, Any]:
         return {"msg_type": "text", "content": {"text": text}}
@@ -167,13 +205,8 @@ class DingTalkNotifier(WebhookNotifier):
         if not self.secret:
             return self.url
         timestamp = str(int(self.clock() * 1000))
-        string_to_sign = f"{timestamp}\n{self.secret}"
-        digest = hmac.new(
-            self.secret.encode("utf-8"), string_to_sign.encode("utf-8"), hashlib.sha256
-        ).digest()
-        sign = urllib.parse.quote_plus(base64.b64encode(digest).decode("ascii"))
-        separator = "&" if "?" in self.url else "?"
-        return f"{self.url}{separator}timestamp={timestamp}&sign={sign}"
+        sign = urllib.parse.quote_plus(dingtalk_sign(timestamp, self.secret))
+        return _append_signature(self.url, timestamp, sign)
 
     def build_payload(self, text: str) -> Dict[str, Any]:
         return {"msgtype": "text", "text": {"content": text}}
