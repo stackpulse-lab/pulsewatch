@@ -59,6 +59,23 @@ WEBHOOK_TEST_RATE_WINDOW_S = 60
 WEBHOOK_TEST_TIMEOUT = 5.0
 WEBHOOK_TEST_MAX_TEXT = 500
 WEBHOOK_TEST_MODES = ("dry_run", "send")
+WEBHOOK_ERROR_GUIDE = {
+    "feishu": [
+        {"code": "19021", "hint": "加签不匹配或时间戳偏差（秒级，需在 1 小时内）"},
+        {"code": "19022", "hint": "机器人开启 IP 白名单，需放行出口 IP"},
+        {"code": "19024", "hint": "消息未命中机器人自定义关键词"},
+    ],
+    "dingtalk": [
+        {"code": "310000", "hint": "加签不匹配、时间戳非毫秒或未命中自定义关键词"},
+        {"code": "300001/40001", "hint": "access_token 无效或机器人不存在"},
+        {"code": "130101/410100", "hint": "触发机器人频率限制（20 条/分钟）"},
+    ],
+    "wecom": [
+        {"code": "40008", "hint": "消息体或消息类型不合法，确认 msgtype=text 且 text.content 非空"},
+        {"code": "93000/40001", "hint": "Webhook key 无效或机器人已被移除"},
+        {"code": "45009/45033", "hint": "触发频率限制（20 条/分钟）"},
+    ],
+}
 
 FAVICON_SVG = (
     b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
@@ -155,6 +172,58 @@ def _webhook_request_preview(
     }
 
 
+def _webhook_sign_breakdown(kind: str, secret: str, preview: Dict[str, Any]) -> Dict[str, Any]:
+    """Describe how the signature was derived without echoing the secret."""
+    if kind == "feishu":
+        if secret:
+            return {
+                "algorithm": "HMAC-SHA256",
+                "key": 'timestamp(秒) + "\\n" + signing_key',
+                "message": '"" (empty string)',
+                "timestamp": preview.get("timestamp"),
+                "timestamp_unit": "seconds",
+                "signed": True,
+            }
+        return {
+            "algorithm": "none",
+            "key": "",
+            "message": "",
+            "timestamp": preview.get("timestamp"),
+            "timestamp_unit": "seconds",
+            "signed": False,
+        }
+    if kind == "dingtalk":
+        if secret:
+            return {
+                "algorithm": "HMAC-SHA256",
+                "key": "signing_key",
+                "message": 'timestamp(毫秒) + "\\n" + signing_key',
+                "timestamp": preview.get("timestamp"),
+                "timestamp_unit": "milliseconds",
+                "signed": True,
+            }
+        return {
+            "algorithm": "none",
+            "key": "",
+            "message": "",
+            "timestamp": preview.get("timestamp"),
+            "timestamp_unit": "milliseconds",
+            "signed": False,
+        }
+    return {
+        "algorithm": "none",
+        "key": "URL query ?key=...",
+        "message": "",
+        "timestamp": None,
+        "timestamp_unit": "none",
+        "signed": False,
+    }
+
+
+def _webhook_error_guide(kind: str) -> List[Dict[str, str]]:
+    return [dict(item) for item in WEBHOOK_ERROR_GUIDE.get(kind, [])]
+
+
 def _webhook_advice(
     kind: str,
     code_val: Any = None,
@@ -204,6 +273,8 @@ def _webhook_advice(
         if code in ("130101", "410100") or "freq" in combined or "limit" in combined:
             tips.append("钉钉触发限流：每个机器人每分钟最多 20 条消息，请降低发送频率。")
     else:
+        if code == "40008" or "invalid message" in combined or "msgtype" in combined:
+            tips.append("企业微信 40008：消息体或消息类型不合法，确认 msgtype=text 且 text.content 非空。")
         if code == "93000" or "webhook" in combined or "key" in combined:
             tips.append("企业微信 93000：Webhook key 无效或机器人已被移除，重新复制群机器人地址。")
         if code in ("45009", "45033") or "freq" in combined or "limit" in combined:
@@ -389,6 +460,8 @@ class PulseWatchApp:
                 "channel": kind,
                 "masked_url": masked,
                 "request": preview,
+                "sign_breakdown": _webhook_sign_breakdown(kind, secret, preview),
+                "error_guide": _webhook_error_guide(kind),
                 "troubleshooting": _webhook_advice(kind, dry_run=True),
             }
 
@@ -467,6 +540,8 @@ class PulseWatchApp:
             "platform_raw": platform_raw,
             "error": error,
             "request": preview,
+            "sign_breakdown": _webhook_sign_breakdown(kind, secret, preview),
+            "error_guide": _webhook_error_guide(kind),
             "troubleshooting": _webhook_advice(
                 kind,
                 code_val=code_val,
@@ -486,7 +561,7 @@ class PulseWatchApp:
             try:
                 validate_webhook_url(kind, url)
                 if kind == "feishu":
-                    out.append(FeishuNotifier(url))
+                    out.append(FeishuNotifier(url, secret=ch.get("secret")))
                 elif kind == "wecom":
                     out.append(WeComNotifier(url))
                 elif kind == "dingtalk":

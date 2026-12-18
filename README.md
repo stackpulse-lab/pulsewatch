@@ -64,7 +64,7 @@ PulseWatch 给 cron、systemd timer 和 CI 任务加一条「死了会叫你」�
   Quartz `L/W/#` 显式报错、DST gap/overlap 提示；体检成功后直接给出「加一条心跳」入口，
   并把表达式预填到监控名，避免「体检通过就以为任务真的会跑」。
 - **免登录即用**：体检不需要注册；首页还提供 **免注册 24 小时临时心跳沙盒**（`POST /api/sandbox` → `curl /ping/try_...` → `GET /api/sandbox/<token>` 实时确认），先看到绿灯再决定是否创建 `pwk_` 工作区。
-- **Webhook 在线调试**：`/webhook-tester` 支持飞书 / Lark / 钉钉 / 企业微信群机器人，dry-run 本地计算 HMAC-SHA256 签名并返回请求预览（不发外网），或真实发送测试消息并展示平台原始 `errcode`/`code` 与中文排查建议；调试通过后可一键带入控制台告警通道。
+- **Webhook 在线调试**：`/webhook-tester` 支持飞书 / Lark / 钉钉 / 企业微信群机器人，dry-run 本地计算 HMAC-SHA256 签名并返回请求预览、签名拆解与报错排查对照（不发外网），或真实发送测试消息并展示平台原始 `errcode`/`code` 与中文排查建议；页面内置「一键填入示例（飞书 19021 / 钉钉 310000 / 企微 40008）」让无现成 Webhook 的访客 3 秒体验，调试通过后可一键带入控制台告警通道或进入免费心跳沙盒。
 - **实时徽章**：`/badge/<token>.svg`，无需登录，可直接嵌入 README。
 - **双语控制台**：中文 / English 一键切换，动态列表、空状态与操作按钮随语言重绘；
   Pro 激活成功后清空输入框、展示到期日（UTC）并给出「配告警通道 → 建心跳监控」下一步引导。
@@ -264,7 +264,7 @@ DST 影响的是「任务该在几点跑」，请用在线 Cron/systemd 体检�
 ## 开发与测试
 
 ```bash
-python3 run_tests.py     # 纯标准库 unittest，当前 112 个测试
+python3 run_tests.py     # 纯标准库 unittest，当前 113 个测试
 ```
 
 覆盖：License 签发/篡改/过期/缺密钥、免费 3 与 Pro 50 配额、项目归属、

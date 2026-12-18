@@ -61,11 +61,27 @@ globalThis.localStorage = { getItem: () => null, setItem: () => {} };
 __INLINE_SCRIPT__
 
 let mode = "dry";
+const GUIDES = {
+  feishu: [{ code: "19021", hint: "sign mismatch" }],
+  dingtalk: [{ code: "310000", hint: "sign/keyword mismatch" }],
+  wecom: [{ code: "40008", hint: "invalid message body" }],
+};
+function breakdown(kind) {
+  if (kind === "wecom") {
+    return { algorithm: "none", key: "URL query ?key=...", message: "", timestamp_unit: "none", signed: false };
+  }
+  if (kind === "dingtalk") {
+    return { algorithm: "HMAC-SHA256", key: "signing_key", message: "timestamp(毫秒) + \\n + signing_key", timestamp_unit: "milliseconds", signed: true };
+  }
+  return { algorithm: "HMAC-SHA256", key: "timestamp(秒) + \\n + signing_key", message: '"" (empty string)', timestamp_unit: "seconds", signed: true };
+}
+globalThis.__fetchBodies = [];
 globalThis.fetch = async (url, opts) => {
   const body = JSON.parse((opts && opts.body) || "{}");
   if (url !== "/api/webhook-test") {
     return { status: 404, json: async () => ({ ok: false, error: "not found" }) };
   }
+  globalThis.__fetchBodies.push(body);
   if (mode === "dry" || mode === "send_ok") {
     return {
       status: 200,
@@ -86,6 +102,8 @@ globalThis.fetch = async (url, opts) => {
           body_json: JSON.stringify({ msg_type: "text", content: { text: body.text } }),
           signed_query: "timestamp=1700000000&sign=abc%2Bdef",
         },
+        sign_breakdown: breakdown(body.kind),
+        error_guide: GUIDES[body.kind] || [],
         troubleshooting: ["dry-run tip"],
       }),
     };
@@ -113,6 +131,22 @@ function assert(cond, msg) { if (!cond) { throw new Error(msg); } }
 
 (async () => {
   assert(lang === "en", "expected English boot");
+  for (const [kind, code, host] of [
+    ["feishu", "19021", "open.feishu.cn"],
+    ["dingtalk", "310000", "oapi.dingtalk.com"],
+    ["wecom", "40008", "qyapi.weixin.qq.com"],
+  ]) {
+    await whPreset(kind);
+    const sent = globalThis.__fetchBodies[globalThis.__fetchBodies.length - 1];
+    assert(sent.kind === kind, "preset kind mismatch: " + kind);
+    assert(sent.mode === "dry_run", "preset must run dry_run");
+    assert(sent.url.includes(host), "preset url host mismatch: " + sent.url);
+    assert(el("whResult").textContent.includes("DRY RUN OK"), "preset dry-run result missing");
+    assert(el("whResult").textContent.includes("Signature breakdown"), "signature breakdown missing");
+    assert(el("whResult").textContent.includes("Error code reference"), "error guide heading missing");
+    assert(el("whResult").textContent.includes(code), "error guide code missing: " + code);
+    assert(el("whCta").style.display === "block", "CTA must show after preset dry-run");
+  }
   el("whKind").value = "feishu";
   el("whUrl").value = "https://open.feishu.cn/open-apis/bot/v2/hook/TOKEN123";
   el("whSecret").value = "SECdemo";
@@ -300,6 +334,13 @@ class WebhookTesterApiTests(unittest.TestCase):
         self.assertEqual(req["sign"], expected_sign)
         self.assertTrue(data["troubleshooting"])
         self.assertTrue(any("dry_run" in item for item in data["troubleshooting"]))
+        self.assertEqual(data["sign_breakdown"]["algorithm"], "HMAC-SHA256")
+        self.assertIn("timestamp(秒)", data["sign_breakdown"]["key"])
+        self.assertEqual(data["sign_breakdown"]["timestamp_unit"], "seconds")
+        self.assertTrue(data["sign_breakdown"]["signed"])
+        self.assertEqual(data["error_guide"][0]["code"], "19021")
+        self.assertTrue(any(item["code"] == "19024" for item in data["error_guide"]))
+        self.assertNotIn("SECfeishu-demo", json.dumps(data["sign_breakdown"], ensure_ascii=False))
 
         # Nothing written to SQLite or the DB file; logs contain no user inputs.
         self.assertEqual(before, self._table_counts())
@@ -340,6 +381,10 @@ class WebhookTesterApiTests(unittest.TestCase):
         ).decode()
         self.assertEqual(query["sign"][0], expected)
         self.assertGreater(int(timestamp), 1_000_000_000_000)
+        self.assertEqual(data["sign_breakdown"]["algorithm"], "HMAC-SHA256")
+        self.assertEqual(data["sign_breakdown"]["key"], "signing_key")
+        self.assertEqual(data["sign_breakdown"]["timestamp_unit"], "milliseconds")
+        self.assertEqual(data["error_guide"][0]["code"], "310000")
 
         code, _, raw = self.req(
             "POST",
@@ -357,6 +402,9 @@ class WebhookTesterApiTests(unittest.TestCase):
         data = json.loads(text)
         self.assertEqual(data["request"]["signed_query"], "")
         self.assertEqual(data["request"]["body"], {"msgtype": "text", "text": {"content": "PulseWatch webhook test message"}})
+        self.assertEqual(data["sign_breakdown"]["algorithm"], "none")
+        self.assertFalse(data["sign_breakdown"]["signed"])
+        self.assertTrue(any(item["code"] == "40008" for item in data["error_guide"]))
 
     def test_ssrf_whitelist_rejects_non_official_and_plain_http(self):
         bad_cases = [
@@ -495,6 +543,43 @@ class WebhookTesterApiTests(unittest.TestCase):
         self.assertEqual(data["error"], "RuntimeError")
         self.assertTrue(any("RuntimeError" in tip for tip in data["troubleshooting"]))
 
+        def wecom_opener(url, data, timeout):
+            return 200, '{"errcode":40008,"errmsg":"invalid message type"}'
+
+        self.app.webhook_test_opener = wecom_opener
+        code, _, raw = self.req(
+            "POST",
+            "/api/webhook-test",
+            {
+                "kind": "wecom",
+                "mode": "send",
+                "url": "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=SENDWECOM",
+            },
+            headers={"CF-Connecting-IP": "203.0.113.63"},
+        )
+        self.assertEqual(code, 200)
+        self.assertNotIn("SENDWECOM", raw.decode("utf-8"))
+        data = json.loads(raw)
+        self.assertFalse(data["success"])
+        self.assertEqual(data["platform_code"], 40008)
+        self.assertTrue(any("40008" in tip for tip in data["troubleshooting"]))
+        self.assertTrue(any(item["code"] == "40008" for item in data["error_guide"]))
+
+    def test_build_notifiers_propagates_feishu_signing_secret(self):
+        user = self.app.store.create_user("feishu-sign@example.com")
+        self.app.store.add_channel(
+            user["id"],
+            "feishu",
+            "https://open.feishu.cn/open-apis/bot/v2/hook/heartbeat",
+            secret="SECheartbeat-demo",
+        )
+        notifiers = self.app.build_notifiers(user["id"])
+        self.assertEqual(len(notifiers), 1)
+        self.assertEqual(getattr(notifiers[0], "secret", None), "SECheartbeat-demo")
+        endpoint = notifiers[0].endpoint()
+        self.assertIn("timestamp=", endpoint)
+        self.assertIn("sign=", endpoint)
+
     def test_validation_rejects_bad_mode_and_overlong_text(self):
         base = {
             "kind": "wecom",
@@ -515,10 +600,23 @@ class WebhookTesterApiTests(unittest.TestCase):
 
 
 class WebhookTesterPageTests(unittest.TestCase):
-    def test_route_ships_form_cta_and_english_seo(self):
+    def test_route_ships_form_cta_and_chinese_seo(self):
         page = render_page(BASE, "0.2.2", "/webhook-tester")
         self.assertIn('<link rel="canonical" href="https://hook.kogasa.xyz/webhook-tester">', page)
-        self.assertIn("Free Feishu / DingTalk / WeCom Webhook Tester", page)
+        # Chinese high-intent title + bilingual meta description.
+        title_match = __import__("re").search(r"<title>(.*?)</title>", page, __import__("re").S)
+        self.assertIsNotNone(title_match)
+        title = title_match.group(1)
+        for kw in ("飞书/钉钉/企业微信 Webhook", "在线调试", "HMAC", "加签验签", "PulseWatch"):
+            self.assertIn(kw, title, f"title missing {kw}: {title}")
+        self.assertIn("Feishu DingTalk WeCom Webhook Tester", title)
+        desc_match = __import__("re").search(
+            r'<meta name="description" content="([^"]+)"', page
+        )
+        self.assertIsNotNone(desc_match)
+        desc = desc_match.group(1)
+        for kw in ("飞书", "钉钉", "企业微信", "HMAC-SHA256", "errcode", "Feishu/DingTalk/WeCom webhook tester"):
+            self.assertIn(kw, desc, f"meta description missing {kw}")
         self.assertIn("Debug Feishu, DingTalk & WeCom Webhooks", page)
         for marker in (
             'id="whKind"',
@@ -531,14 +629,38 @@ class WebhookTesterPageTests(unittest.TestCase):
             'id="whResult"',
             'id="whCta"',
             'id="whConnectBtn"',
+            'id="whPresets"',
+            'id="whPresetFeishu"',
+            'id="whPresetDingtalk"',
+            'id="whPresetWecom"',
+            'data-wh-preset="feishu"',
+            'data-wh-preset="dingtalk"',
+            'data-wh-preset="wecom"',
+            'onclick="whPreset(\'feishu\')"',
+            'onclick="whPreset(\'dingtalk\')"',
+            'onclick="whPreset(\'wecom\')"',
         ):
             self.assertIn(marker, page, marker)
+        # 3-second demo presets + error-code reference markers.
+        self.assertIn("一键填入示例（飞书 19021 / 钉钉 310000 / 企微 40008）", page)
+        for code in ("19021", "310000", "40008"):
+            self.assertIn(code, page)
+        self.assertIn("签名拆解", page)
+        self.assertIn("报错排查对照", page)
         self.assertIn(
             "通道已打通 → 一键将此告警通道接入 PulseWatch 定时任务心跳监控（免费 3 位 / Pro 50 位 ¥9.9/月）",
             page,
         )
-        # Homepage navigation links to the new tool page.
-        self.assertIn('href="/webhook-tester"', render_index(BASE, "0.2.2"))
+        # Conversion links: free sandbox + Afdian Pro (monthly/yearly, auto-issued).
+        self.assertIn('id="whSandboxLink" href="/#sandboxBox"', page)
+        self.assertIn('id="whProLink" href="https://afdian.com/a/stackpulse-lab"', page)
+        self.assertIn("¥9.9/月 / ¥49/年", page)
+        self.assertIn("自动发码", page)
+        # Homepage top navigation prominently exposes the Webhook debugger entry.
+        home = render_index(BASE, "0.2.2")
+        self.assertIn('id="navWebhookTester" href="/webhook-tester"', home)
+        self.assertIn("Webhook 调试（飞书/钉钉/企微）", home)
+        self.assertIn('href="/webhook-tester"', home)
 
     def test_sitemap_and_route_http_200(self):
         server, app = create_server(host="127.0.0.1", port=0, db_path=":memory:", base_url="http://127.0.0.1")

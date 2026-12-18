@@ -15,8 +15,14 @@ the project adheres to [Semantic Versioning](https://semver.org/).
   for Feishu / Lark / DingTalk / WeCom bots: dry-run HMAC-SHA256 signature
   preview or live test send with raw platform errcode/code, official-host
   SSRF allowlist, 6 req/min/IP rate limit, masked links and no persistence.
+- `/webhook-tester` Chinese high-intent SEO title/description (Feishu / DingTalk
+  / WeCom Webhook online debugger & HMAC signing), homepage top "Webhook 调试"
+  entry, one-click demo presets (Feishu 19021 / DingTalk 310000 / WeCom 40008)
+  that run local dry-run and render signature breakdown + error-code guide,
+  plus clear conversion links to the free sandbox and Afdian Pro.
 - `FeishuNotifier` now supports Feishu custom-bot HMAC-SHA256 signing
-  (`timestamp\nsecret` as key, empty body), alongside DingTalk signing.
+  (`timestamp\nsecret` as key, empty body), alongside DingTalk signing, and
+  stored Feishu channel signing secrets are propagated by the watchdog.
 - Complete English translations for the console and pricing tabs, and automatic
   language detection for non-Chinese browsers (`?lang=en` still wins).
 - GitHub Actions CI matrix on Python 3.9–3.13.

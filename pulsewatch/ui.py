@@ -80,7 +80,7 @@ footer {{ margin-top:24px; padding-top:14px; border-top:1px solid var(--border);
 <div class="wrap">
   <header>
     <div class="brand"><span class="dot"></span><div><h1>PulseWatch <span class="sub" data-i18n="brand_sub">栈脉工坊 · v{safe_ver}</span></h1><div class="sub" data-i18n="tagline">Cron / systemd 免费在线体检 + 零依赖定时任务心跳监控</div></div></div>
-    <div class="nav"><a class="btn" href="/webhook-tester" data-i18n="nav_wh">Webhook 调试</a><a class="btn" href="https://github.com/stackpulse-lab/pulsewatch" target="_blank" rel="noopener">GitHub</a><a class="btn" href="https://github.com/stackpulse-lab" target="_blank" rel="noopener" data-i18n="more_tools">更多工具</a><button class="btn" id="langBtn" type="button">English</button></div>
+    <div class="nav"><a class="btn btn-primary" id="navWebhookTester" href="/webhook-tester" data-i18n="nav_wh">Webhook 调试（飞书/钉钉/企微）</a><a class="btn" href="https://github.com/stackpulse-lab/pulsewatch" target="_blank" rel="noopener">GitHub</a><a class="btn" href="https://github.com/stackpulse-lab" target="_blank" rel="noopener" data-i18n="more_tools">更多工具</a><button class="btn" id="langBtn" type="button">English</button></div>
   </header>
 
   <div class="tabs">
@@ -215,6 +215,12 @@ footer {{ margin-top:24px; padding-top:14px; border-top:1px solid var(--border);
     <div class="card">
       <h2 data-i18n="wh_title">飞书 / 钉钉 / 企业微信 Webhook 在线调试与 HMAC-SHA256 加签验签</h2>
       <p class="muted" data-i18n="wh_desc">免登录即用：仅放行官方 HTTPS 443 Webhook 域名。dry-run 只在本机内存计算签名，不发外网；真实发送超时 5 秒。输入不写入数据库或日志。</p>
+      <div id="whPresets" style="margin-top:10px;padding:10px;border:1px dashed var(--border);border-radius:9px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <span class="muted" style="font-size:12px;" data-i18n="wh_preset_lbl">一键填入示例（飞书 19021 / 钉钉 310000 / 企微 40008）— 无需现成 Webhook，点击即本地 dry_run：</span>
+        <button class="btn" id="whPresetFeishu" type="button" data-wh-preset="feishu" data-i18n="wh_preset_feishu" onclick="whPreset('feishu')">一键填入 · 飞书 19021</button>
+        <button class="btn" id="whPresetDingtalk" type="button" data-wh-preset="dingtalk" data-i18n="wh_preset_dingtalk" onclick="whPreset('dingtalk')">一键填入 · 钉钉 310000</button>
+        <button class="btn" id="whPresetWecom" type="button" data-wh-preset="wecom" data-i18n="wh_preset_wecom" onclick="whPreset('wecom')">一键填入 · 企微 40008</button>
+      </div>
       <div class="row">
         <div class="field" style="flex:0 0 160px;"><label data-i18n="wh_kind">平台</label><select id="whKind"><option value="feishu" data-i18n="chan_feishu">飞书</option><option value="dingtalk" data-i18n="chan_dingtalk">钉钉</option><option value="wecom" data-i18n="chan_wecom">企业微信</option></select></div>
         <div class="field" style="flex:2 1 280px;"><label>Webhook URL (HTTPS)</label><input id="whUrl" class="mono" placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..."></div>
@@ -234,7 +240,8 @@ footer {{ margin-top:24px; padding-top:14px; border-top:1px solid var(--border);
         <div class="muted" style="margin-top:4px;" data-i18n="wh_cta_p">任务失联超过「周期 + 宽限」自动推送到该通道，恢复后再通知一次；也可先创建免费工作区体验 3 个监控位。</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
           <button class="btn btn-primary" id="whConnectBtn" type="button" data-i18n="wh_cta_btn">一键带入告警通道 → 建免费心跳</button>
-          <a class="btn" href="https://afdian.com/a/stackpulse-lab" target="_blank" rel="noopener" data-i18n="wh_cta_pro">Pro 50 位 · ¥9.9/月</a>
+          <a class="btn" id="whSandboxLink" href="/#sandboxBox" data-i18n="wh_cta_sandbox">先玩 10 秒免注册心跳沙盒</a>
+          <a class="btn" id="whProLink" href="https://afdian.com/a/stackpulse-lab" target="_blank" rel="noopener" data-i18n="wh_cta_pro">Pro 50 位 · ¥9.9/月 / ¥49/年（爱发电自动发码）</a>
         </div>
       </div>
       <p class="muted" style="margin-top:12px;" data-i18n="wh_hint">常见报错：19021/310000 加签不匹配或时间偏差、19024/关键词未命中、19022 IP 白名单、93000/300001 token 无效、HTTP 404 机器人已删除。</p>
@@ -244,7 +251,7 @@ footer {{ margin-top:24px; padding-top:14px; border-top:1px solid var(--border);
   <footer><span>© 2026 StackPulse Lab · 栈脉工坊</span><span><code>{safe_base}/ping/&lt;token&gt;</code> · <a href="/healthz">/healthz</a></span></footer>
 </div>
 <script>
-let lang="zh";const I18N={{en:{{brand_sub:"by StackPulse Lab · v{safe_ver}",tagline:"Free Cron / systemd DST checker + zero-dependency Dead Man's Switch heartbeat monitor",more_tools:"More Tools",tab_checker:"1. Free Cron / systemd Checker",tab_console:"2. Heartbeat Console",tab_pricing:"3. Free & Pro Pricing",chk_title:"Online Cron & systemd OnCalendar + DST Trap Checker",chk_desc:"No login required. Powered by cronpulse-cli: explain schedules, preview runs, catch never-firing dates and Quartz errors.",chk_kind:"Dialect",chk_expr:"Expression",chk_tz:"Timezone (IANA)",chk_btn:"Check Schedule",auth_title:"Create or Restore Workspace",auth_desc:"Enter email to mint a workspace key (pwk_...) with 3 free monitors, or paste your key to resume.",auth_new:"New workspace (email)",auth_create:"Create Free",auth_restore:"Existing key (pwk_...)",auth_login:"Restore",nav_home:"Home",nav_dst:"Cron DST Checker",nav_sd:"systemd OnCalendar Checker",nav_dms:"Dead Man's Switch Heartbeat",refresh:"Refresh",logout:"Sign Out",up_h:"Free tier limit reached (3 monitors)",up_p:"Upgrade to PulseWatch Pro (9.9 CNY/mo · 49 CNY/yr) for 50 monitor slots. Existing monitors and alerts keep running.",up_buy:"Upgrade on Afdian",create_mon_h:"New Heartbeat Monitor",mon_name:"Job Name",mon_period:"Period (sec)",mon_grace:"Grace (sec)",mon_add:"Add Monitor",chan_h:"Alert Channels (Feishu / WeCom / DingTalk)",chan_p:"Official HTTPS webhook hosts only. One alert on down, one on recovery.",chan_kind:"Provider",chan_sec:"Feishu / DingTalk Secret (optional)",chan_save:"Save Channel",lic_h:"Activate PulseWatch Pro",lic_p:"Paste your offline <code>pw1....</code> license key to unlock 50 monitors. Get Pro via <a href='https://afdian.com/a/stackpulse-lab' target='_blank' rel='noopener'>Afdian</a> or <a href='https://github.com/stackpulse-lab/stackpulse-lab/issues' target='_blank' rel='noopener'>GitHub Issues</a>.",lic_btn:"Activate Pro",alerts_h:"Recent Alerts",p_free_h:"Free Tier",p_free_ul:"<li>Unlimited online Cron / systemd + DST checks</li><li>3 heartbeat monitor slots</li><li>Feishu / WeCom / DingTalk webhook alerts</li><li>Live SVG badges + MIT open-source core</li>",p_pro_h:"Pro · Indie / Small Team",p_pro_num:"9.9 CNY / mo · 49 CNY / yr",p_pro_ul:"<li><strong>50</strong> heartbeat monitor slots</li><li>Offline signed license key (hosted or self-hosted)</li><li>Includes LeakPulse + CronPulse CI audit templates</li><li>Priority Issue support &amp; custom rule help</li>",p_buy:"Get Pro on Afdian",p_offer:"Team Audit Pack",cta_h:"A valid expression does not mean the job actually ran",cta_p:"Parsing only proves it should run on schedule. If the job fails, hangs, or is skipped, nobody hears about it — append one <code>curl</code> heartbeat to the job. Missing a period + grace window alerts your Feishu / WeCom / DingTalk group once, and once more on recovery.",cta_mon:"Add a free heartbeat (3 slots)",cta_pro:"Pro: 50 slots · 9.9 CNY/mo",preset_dst:"DST trap (NY 02:00)",preset_never:"Never fires (Feb 30)",preset_quartz:"Quartz-only (15W)",preset_sd:"systemd off-peak",sb_title:"⚡ Zero-Signup 10-Second Live Heartbeat Trial",sb_desc:"No email or password needed: generate a 24h temporary ping URL, run one <code>curl</code> or click Simulate, and watch it turn green in 2 seconds.",sb_btn:"Generate Instant Ping URL",sb_copy:"Copy curl Command",sb_sim:"▶ Simulate Ping in Browser",sb_save:"Save as Permanent Monitor (3 Free · Feishu/WeCom/DingTalk) →",offline_tools:"Offline CLI: <code>pip install cronpulse-cli</code> · Secret scan: <code>pip install leakpulse</code> · Port audit: <code>pip install portpulse-cli</code>",chan_feishu:"Feishu",chan_wecom:"WeCom",chan_dingtalk:"DingTalk",lic_ok_h:"Pro activated",lic_exp_lbl:"Valid until (UTC)",lic_next_h:"Next steps",lic_next_s1:"Add an alert channel (Feishu / WeCom / DingTalk) so alerts reach your team.",lic_next_s2:"Create a heartbeat monitor, then append the generated <code>curl</code> command after the job succeeds.",lic_docs:"Pro setup &amp; FAQ",nav_wh:"Webhook Tester",tab_webhook:"4. Webhook Debugger",wh_title:"Online Feishu / DingTalk / WeCom Webhook Tester & HMAC-SHA256 Signature Checker",wh_desc:"No login required. Only official HTTPS 443 webhook hosts are allowed. dry-run computes signatures in memory with no outbound request; live send times out after 5s. Inputs are never written to the database or logs.",wh_kind:"Platform",wh_secret:"Signing secret (optional for Feishu / DingTalk)",wh_text:"Test message",wh_dry:"Dry-run sign & preview (no network)",wh_send:"Send real test message",wh_copy:"Copy curl",wh_cta_h:"Channel verified → connect this alert channel to PulseWatch heartbeat monitoring (3 free / 50 Pro slots · ¥9.9/mo)",wh_cta_p:"Get alerted once when a job misses period + grace, and once on recovery; or start with the free 3-monitor workspace.",wh_cta_btn:"Use this channel → create free heartbeat",wh_cta_pro:"Pro 50 slots · ¥9.9/mo",wh_hint:"Common errors: 19021/310000 signature or clock mismatch, 19024/keyword not matched, 19022 IP allowlist, 93000/300001 invalid token, HTTP 404 bot removed."}}}};
+let lang="zh";const I18N={{en:{{brand_sub:"by StackPulse Lab · v{safe_ver}",tagline:"Free Cron / systemd DST checker + zero-dependency Dead Man's Switch heartbeat monitor",more_tools:"More Tools",tab_checker:"1. Free Cron / systemd Checker",tab_console:"2. Heartbeat Console",tab_pricing:"3. Free & Pro Pricing",chk_title:"Online Cron & systemd OnCalendar + DST Trap Checker",chk_desc:"No login required. Powered by cronpulse-cli: explain schedules, preview runs, catch never-firing dates and Quartz errors.",chk_kind:"Dialect",chk_expr:"Expression",chk_tz:"Timezone (IANA)",chk_btn:"Check Schedule",auth_title:"Create or Restore Workspace",auth_desc:"Enter email to mint a workspace key (pwk_...) with 3 free monitors, or paste your key to resume.",auth_new:"New workspace (email)",auth_create:"Create Free",auth_restore:"Existing key (pwk_...)",auth_login:"Restore",nav_home:"Home",nav_dst:"Cron DST Checker",nav_sd:"systemd OnCalendar Checker",nav_dms:"Dead Man's Switch Heartbeat",refresh:"Refresh",logout:"Sign Out",up_h:"Free tier limit reached (3 monitors)",up_p:"Upgrade to PulseWatch Pro (9.9 CNY/mo · 49 CNY/yr) for 50 monitor slots. Existing monitors and alerts keep running.",up_buy:"Upgrade on Afdian",create_mon_h:"New Heartbeat Monitor",mon_name:"Job Name",mon_period:"Period (sec)",mon_grace:"Grace (sec)",mon_add:"Add Monitor",chan_h:"Alert Channels (Feishu / WeCom / DingTalk)",chan_p:"Official HTTPS webhook hosts only. One alert on down, one on recovery.",chan_kind:"Provider",chan_sec:"Feishu / DingTalk Secret (optional)",chan_save:"Save Channel",lic_h:"Activate PulseWatch Pro",lic_p:"Paste your offline <code>pw1....</code> license key to unlock 50 monitors. Get Pro via <a href='https://afdian.com/a/stackpulse-lab' target='_blank' rel='noopener'>Afdian</a> or <a href='https://github.com/stackpulse-lab/stackpulse-lab/issues' target='_blank' rel='noopener'>GitHub Issues</a>.",lic_btn:"Activate Pro",alerts_h:"Recent Alerts",p_free_h:"Free Tier",p_free_ul:"<li>Unlimited online Cron / systemd + DST checks</li><li>3 heartbeat monitor slots</li><li>Feishu / WeCom / DingTalk webhook alerts</li><li>Live SVG badges + MIT open-source core</li>",p_pro_h:"Pro · Indie / Small Team",p_pro_num:"9.9 CNY / mo · 49 CNY / yr",p_pro_ul:"<li><strong>50</strong> heartbeat monitor slots</li><li>Offline signed license key (hosted or self-hosted)</li><li>Includes LeakPulse + CronPulse CI audit templates</li><li>Priority Issue support &amp; custom rule help</li>",p_buy:"Get Pro on Afdian",p_offer:"Team Audit Pack",cta_h:"A valid expression does not mean the job actually ran",cta_p:"Parsing only proves it should run on schedule. If the job fails, hangs, or is skipped, nobody hears about it — append one <code>curl</code> heartbeat to the job. Missing a period + grace window alerts your Feishu / WeCom / DingTalk group once, and once more on recovery.",cta_mon:"Add a free heartbeat (3 slots)",cta_pro:"Pro: 50 slots · 9.9 CNY/mo",preset_dst:"DST trap (NY 02:00)",preset_never:"Never fires (Feb 30)",preset_quartz:"Quartz-only (15W)",preset_sd:"systemd off-peak",sb_title:"⚡ Zero-Signup 10-Second Live Heartbeat Trial",sb_desc:"No email or password needed: generate a 24h temporary ping URL, run one <code>curl</code> or click Simulate, and watch it turn green in 2 seconds.",sb_btn:"Generate Instant Ping URL",sb_copy:"Copy curl Command",sb_sim:"▶ Simulate Ping in Browser",sb_save:"Save as Permanent Monitor (3 Free · Feishu/WeCom/DingTalk) →",offline_tools:"Offline CLI: <code>pip install cronpulse-cli</code> · Secret scan: <code>pip install leakpulse</code> · Port audit: <code>pip install portpulse-cli</code>",chan_feishu:"Feishu",chan_wecom:"WeCom",chan_dingtalk:"DingTalk",lic_ok_h:"Pro activated",lic_exp_lbl:"Valid until (UTC)",lic_next_h:"Next steps",lic_next_s1:"Add an alert channel (Feishu / WeCom / DingTalk) so alerts reach your team.",lic_next_s2:"Create a heartbeat monitor, then append the generated <code>curl</code> command after the job succeeds.",lic_docs:"Pro setup &amp; FAQ",nav_wh:"Webhook Tester (Feishu/DingTalk/WeCom)",tab_webhook:"4. Webhook Debugger",wh_title:"Online Feishu / DingTalk / WeCom Webhook Tester & HMAC-SHA256 Signature Checker",wh_desc:"No login required. Only official HTTPS 443 webhook hosts are allowed. dry-run computes signatures in memory with no outbound request; live send times out after 5s. Inputs are never written to the database or logs.",wh_kind:"Platform",wh_secret:"Signing secret (optional for Feishu / DingTalk)",wh_text:"Test message",wh_dry:"Dry-run sign & preview (no network)",wh_send:"Send real test message",wh_copy:"Copy curl",wh_cta_h:"Channel verified → connect this alert channel to PulseWatch heartbeat monitoring (3 free / 50 Pro slots · ¥9.9/mo)",wh_cta_p:"Get alerted once when a job misses period + grace, and once on recovery; or start with the free 3-monitor workspace.",wh_cta_btn:"Use this channel → create free heartbeat",wh_cta_pro:"Pro 50 slots · ¥9.9/mo / ¥49/yr (auto-issued code on Afdian)",wh_cta_sandbox:"Try the 10-second no-signup heartbeat sandbox",wh_preset_lbl:"One-click demos (Feishu 19021 / DingTalk 310000 / WeCom 40008) — no real webhook needed; runs local dry-run:",wh_preset_feishu:"Demo · Feishu 19021",wh_preset_dingtalk:"Demo · DingTalk 310000",wh_preset_wecom:"Demo · WeCom 40008",wh_hint:"Common errors: 19021/310000 signature or clock mismatch, 19024/keyword not matched, 19022 IP allowlist, 40008/93000/300001 invalid payload or token, HTTP 404 bot removed."}}}};
 const ORIG={{}};document.querySelectorAll("[data-i18n]").forEach(e=>ORIG[e.dataset.i18n]=e.innerHTML);
 let lastDash=null,lastNewKey=null,lastLicExpires=null;
 function tr(zh,en){{return lang==="en"?en:zh;}}
@@ -330,9 +337,28 @@ if(_sbSim)_sbSim.onclick=async()=>{{if(!sbState||!sbState.token)return;await fet
 const _sbSave=document.getElementById("sbSaveBtn");
 if(_sbSave)_sbSave.onclick=()=>{{document.querySelector('.tab[data-tab="console"]').click();const e=document.getElementById("regEmail");if(e)e.focus();}};
 var whLast=null,whLastUrl="";
+const WH_PRESETS={{
+  feishu:{{kind:"feishu",url:"https://open.feishu.cn/open-apis/bot/v2/hook/demo-feishu-19021",secret:"SECdemo-feishu-19021",text:"[PulseWatch] nightly-backup ok (demo)"}},
+  dingtalk:{{kind:"dingtalk",url:"https://oapi.dingtalk.com/robot/send?access_token=demo-dingtalk-310000",secret:"SECdemo-dingtalk-310000",text:"[PulseWatch] nightly-backup ok (demo)"}},
+  wecom:{{kind:"wecom",url:"https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=demo-wecom-40008",secret:"",text:"[PulseWatch] nightly-backup ok (demo)"}}
+}};
+const WH_ERROR_GUIDE={{
+  feishu:[{{code:"19021",hint:"加签不匹配或时间戳偏差（秒级，需在 1 小时内）"}},{{code:"19022",hint:"机器人开启 IP 白名单，需放行出口 IP"}},{{code:"19024",hint:"消息未命中机器人自定义关键词"}}],
+  dingtalk:[{{code:"310000",hint:"加签不匹配、时间戳非毫秒或未命中自定义关键词"}},{{code:"300001/40001",hint:"access_token 无效或机器人不存在"}},{{code:"130101/410100",hint:"触发机器人频率限制（20 条/分钟）"}}],
+  wecom:[{{code:"40008",hint:"消息体或消息类型不合法，确认 msgtype=text 且 text.content 非空"}},{{code:"93000/40001",hint:"Webhook key 无效或机器人已被移除"}},{{code:"45009/45033",hint:"触发频率限制（20 条/分钟）"}}]
+}};
 function whKind(){{var e=document.getElementById("whKind");return e&&e.value?e.value:"feishu";}}
 function whVal(id){{var e=document.getElementById(id);return e&&e.value?String(e.value).trim():"";}}
 function syncWhSecret(){{var k=whKind();var s=document.getElementById("whSecret");if(!s)return;if(k==="wecom"){{s.disabled=true;s.placeholder=tr("企业微信无需加签","WeCom does not use signing");}}else{{s.disabled=false;s.placeholder=k==="feishu"?"Feishu signing key":"SEC... (DingTalk)";}}}}
+async function whPreset(kind){{
+  const p=WH_PRESETS[kind];if(!p)return;
+  const sel=document.getElementById("whKind");if(sel)sel.value=p.kind;
+  const u=document.getElementById("whUrl");if(u)u.value=p.url;
+  const s=document.getElementById("whSecret");if(s)s.value=p.secret;
+  const t=document.getElementById("whText");if(t)t.value=p.text;
+  syncWhSecret();
+  await runWhTest("dry_run");
+}}
 async function runWhTest(mode){{
   const box=document.getElementById("whResult"),cta=document.getElementById("whCta");
   if(cta)cta.style.display="none";
@@ -355,6 +381,17 @@ async function runWhTest(mode){{
     if(data.error)lines.push("Error: "+data.error);
     lines.push("Request: "+(req.method||"POST")+" "+(req.url_masked||data.masked_url));
     if(req.signed_query)lines.push("Signed query: "+req.signed_query);
+  }}
+  const sb=data.sign_breakdown||{{}};
+  if(sb.algorithm){{
+    lines.push("");
+    lines.push(tr("签名拆解：","Signature breakdown: ")+sb.algorithm+" · key="+(sb.key||"-")+" · message="+(sb.message||"-")+(sb.timestamp_unit&&sb.timestamp_unit!=="none"?" · timestamp_unit="+sb.timestamp_unit:""));
+  }}
+  const guide=data.error_guide||WH_ERROR_GUIDE[data.channel]||[];
+  if(guide.length){{
+    lines.push("");
+    lines.push(tr("报错排查对照：","Error code reference:"));
+    guide.forEach(g=>lines.push("  "+g.code+" · "+g.hint));
   }}
   lines.push("");lines.push(tr("常见报错排查：","Troubleshooting:"));
   (data.troubleshooting||[]).forEach(t=>lines.push("  - "+t));
@@ -444,9 +481,9 @@ SEO_ROUTES = {
         "seo_body_en": "Append <code>&amp;&amp; curl -fsS -m 10 --retry 3 https://hook.kogasa.xyz/ping/&lt;token&gt;</code> to any cron job or systemd service. If a job misses its period + grace window, PulseWatch alerts your Feishu, WeCom, or DingTalk group once and notifies again upon recovery.",
     },
     "/webhook-tester": {
-        "title": "Free Feishu / DingTalk / WeCom Webhook Tester & HMAC Sign Checker | PulseWatch",
-        "desc": "Free online webhook debugger for Feishu, Lark, DingTalk and WeCom group bots. Dry-run HMAC-SHA256 signing preview or send a real test message with raw errcode and troubleshooting advice.",
-        "og_title": "Free Feishu / DingTalk / WeCom Webhook Tester & Sign Checker",
+        "title": "飞书/钉钉/企业微信 Webhook 在线调试与 HMAC 加签验签 | Feishu DingTalk WeCom Webhook Tester | PulseWatch",
+        "desc": "免登录在线调试飞书、钉钉、企业微信群机器人 Webhook：一键示例（19021/310000/40008）本地 dry_run 预览 HMAC-SHA256 加签与请求体，真实发送测试消息并返回原始 errcode 与中文排查建议；调试通过后一键接入 PulseWatch 定时任务心跳监控。Free Feishu/DingTalk/WeCom webhook tester & HMAC sign checker.",
+        "og_title": "飞书/钉钉/企业微信 Webhook 在线调试与加签验签 — Free Feishu/DingTalk/WeCom Webhook Tester",
         "tab": "webhook",
         "kind": "feishu",
         "expr": "0 2 * * *",
