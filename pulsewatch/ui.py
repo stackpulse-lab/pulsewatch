@@ -3,10 +3,51 @@
 from __future__ import annotations
 import html
 
+# High-intent FAQ for the /webhook-tester SEO landing page.  The same pairs feed
+# both the visible <details> block and the FAQPage JSON-LD in render_page().
+WEBHOOK_FAQ = [
+    (
+        "飞书机器人 Webhook 报 19021（sign match fail）怎么排查？",
+        "飞书加签以「timestamp(秒) + 换行 + signing_key」作为 HMAC-SHA256 的 key，消息体为空串，结果 Base64 后再 URL 编码为 timestamp 与 sign 查询参数。请确认机器人后台「签名校验」密钥完全一致、服务器时间与标准时间偏差不超过 1 小时；可直接点击上方「一键填入 · 飞书 19021」在本地 dry_run 对比签名拆解。",
+        "How do I fix Feishu webhook error 19021 (sign match fail)?",
+        "Feishu signs with HMAC-SHA256 where the key is timestamp (seconds) + newline + signing_key and the message is an empty string, then Base64-encodes and URL-encodes it as timestamp and sign query parameters. Verify the signing key in the bot settings, keep the server clock within 1 hour, and click the Feishu 19021 demo preset above to compare a local dry-run breakdown.",
+    ),
+    (
+        "钉钉机器人报 310000 是签名错还是关键词没命中？",
+        "两者都会返回 310000。钉钉加签以 signing_key 作为 HMAC key、以「timestamp(毫秒) + 换行 + signing_key」作为消息体，时间戳必须是 13 位毫秒；同时检查机器人安全设置是否启用了自定义关键词或 IP 白名单，测试消息需要包含关键词。可切换平台到钉钉后点击「一键填入 · 钉钉 310000」查看签名拆解。",
+        "Does DingTalk error 310000 mean a bad signature or a keyword mismatch?",
+        "Both return 310000. DingTalk uses signing_key as the HMAC key and timestamp (milliseconds) + newline + signing_key as the message body, so the timestamp must be 13-digit milliseconds. Also check custom keywords and the IP allowlist in the bot security settings; the test text must contain a configured keyword. Switch to DingTalk and run the 310000 demo preset to inspect the signature breakdown.",
+    ),
+    (
+        "企业微信机器人为什么不需要加签？40008 是什么错误？",
+        "企业微信群机器人把凭据放在 Webhook URL 的 key 查询参数中，官方不支持加签，因此加签输入框会被禁用。40008 表示消息体或 msgtype 不合法，需发送 {\"msgtype\":\"text\",\"text\":{\"content\":\"非空文本\"}}；93000/40001 表示 key 无效或机器人已被移除，45009/45033 表示触发 20 条/分钟的频率限制。",
+        "Why does the WeCom bot not need a signature, and what is error 40008?",
+        "WeCom group bots carry credentials in the key query parameter of the webhook URL and do not support HMAC signing, so the secret field is disabled. Error 40008 means an invalid message body or msgtype: send {\"msgtype\":\"text\",\"text\":{\"content\":\"non-empty text\"}}. 93000/40001 mean an invalid key or removed bot, and 45009/45033 mean the 20 messages/minute rate limit was hit.",
+    ),
+    (
+        "dry_run 会真的往群里发消息吗？Webhook 和密钥会被保存吗？",
+        "不会。dry_run 只在服务端内存中计算签名并返回完整请求预览、签名拆解与报错排查对照，不发起任何外网请求；输入不会写入数据库、文件或日志，返回的 URL 一律脱敏。只有点击「真实发送测试消息」才会请求平台，超时 5 秒，单 IP 每分钟最多 6 次，且仅允许飞书/Lark、钉钉、企业微信官方 HTTPS 443 域名（防 SSRF）。",
+        "Does dry-run send a real message, and are my webhook and secret stored?",
+        "No. Dry-run only computes the signature in memory and returns the request preview, signature breakdown and error-code guide without any outbound request. Inputs are never written to the database, files or logs, and every surfaced URL is masked. Only the live send button contacts the platform, with a 5 second timeout, 6 requests/minute/IP, and an official HTTPS 443 host allowlist for Feishu/Lark, DingTalk and WeCom (SSRF guard).",
+    ),
+    (
+        "支持飞书国际版 Lark 吗？调试通过后怎样防止定时任务静默失联？",
+        "支持：平台保持选择「飞书」，填入 open.larksuite.com 的官方 HTTPS 地址即可。通道打通后可点击结果区下方的「一键带入告警通道」，把该 Webhook 接入 PulseWatch 心跳监控：在 cron/systemd 任务成功路径追加一行 curl，超过「周期 + 宽限」未上报就自动告警到群里，恢复后只再通知一次。免费 3 个监控位，Pro 50 位 ¥9.9/月 / ¥49/年（爱发电自动发码）。",
+        "Is Lark supported, and how do I prevent silent cron failures after the webhook works?",
+        "Yes. Keep the platform set to Feishu and use an official open.larksuite.com HTTPS URL. Once the channel works, click the one-click connect button below the result to bring the webhook into PulseWatch heartbeat monitoring: append one curl call to the cron/systemd success path and get one alert when the job misses period + grace, plus one recovery notice. Free 3 monitors, Pro 50 slots at ¥9.9/month or ¥49/year with automatic license delivery on Afdian.",
+    ),
+]
+
 
 def render_index(base_url: str, version: str) -> str:
     safe_base = html.escape(base_url.rstrip("/"))
     safe_ver = html.escape(version)
+    faq_html = "".join(
+        f'<details style="margin-top:8px;"><summary style="cursor:pointer;font-weight:600;" '
+        f'data-i18n="wh_faq_q{idx}">{html.escape(q_zh)}</summary>'
+        f'<p class="muted" style="margin:6px 0 0;" data-i18n="wh_faq_a{idx}">{html.escape(a_zh)}</p></details>'
+        for idx, (q_zh, a_zh, _q_en, _a_en) in enumerate(WEBHOOK_FAQ, 1)
+    )
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -245,6 +286,10 @@ footer {{ margin-top:24px; padding-top:14px; border-top:1px solid var(--border);
         </div>
       </div>
       <p class="muted" style="margin-top:12px;" data-i18n="wh_hint">常见报错：19021/310000 加签不匹配或时间偏差、19024/关键词未命中、19022 IP 白名单、93000/300001 token 无效、HTTP 404 机器人已删除。</p>
+      <div id="whFaq" style="margin-top:16px;border-top:1px solid var(--border);padding-top:12px;">
+        <h3 style="font-size:15px;margin:0 0 4px;" data-i18n="wh_faq_h">常见问题（FAQ）</h3>
+        {faq_html}
+      </div>
     </div>
   </section>
 
@@ -421,7 +466,12 @@ if(_whConnect)_whConnect.onclick=()=>{{
   const k=whKind();const sel=document.getElementById("chanKind");if(sel)sel.value=k;
   const u=document.getElementById("chanUrl");if(u)u.value=whVal("whUrl");
   const s=document.getElementById("chanSecret");if(s)s.value=(k==="wecom"?"":whVal("whSecret"));
-  if(u&&u.focus)u.focus();
+  const dw=document.getElementById("dashWrap");
+  const loggedIn=dw&&dw.style.display!=="none";
+  if(!loggedIn){{
+    showMsg("authMsg",true,tr("告警通道信息已预填在本页。请先输入邮箱创建免费工作区（3 个监控位），或粘贴已有 pwk_ 密钥恢复会话，回到控制台点击「保存通道」即可。","Channel details are prefilled on this page. Create a free workspace (3 monitors) or restore with your pwk_ key, then click Save Channel in the console."));
+    const em=document.getElementById("regEmail");if(em&&em.focus)em.focus();
+  }}else if(u&&u.focus){{u.focus();}}
 }};
 </script></body></html>"""
 
@@ -543,12 +593,66 @@ def render_page(base_url: str, version: str, route: str = "/") -> str:
     page = page.replace("  <footer>", seo_card, 1)
 
     import json as _json
+    import re as _re
+
+    # Route-specific structured data: canonical app URL on every page and a
+    # FAQPage graph on /webhook-tester matching the visible FAQ copy.
+    ld_app = {
+        "@type": "SoftwareApplication",
+        "name": "PulseWatch",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Web, Linux",
+        "url": canonical,
+        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "CNY"},
+    }
+    if route == "/webhook-tester":
+        ld_obj = {
+            "@context": "https://schema.org",
+            "@graph": [
+                ld_app,
+                {
+                    "@type": "FAQPage",
+                    "mainEntity": [
+                        {
+                            "@type": "Question",
+                            "name": q_zh,
+                            "acceptedAnswer": {"@type": "Answer", "text": a_zh},
+                        }
+                        for q_zh, a_zh, _q_en, _a_en in WEBHOOK_FAQ
+                    ],
+                },
+            ],
+        }
+    else:
+        ld_obj = {"@context": "https://schema.org", **ld_app}
+    ld_json = _json.dumps(ld_obj, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    page = _re.sub(
+        r'<script type="application/ld\+json">.*?</script>',
+        lambda _m: f'<script type="application/ld+json">{ld_json}</script>',
+        page,
+        count=1,
+        flags=_re.S,
+    )
+
+    faq_js = (
+        f'I18N.en.wh_faq_h={_json.dumps("Frequently Asked Questions (FAQ)", ensure_ascii=False)};'
+        'ORIG.wh_faq_h=document.querySelector("[data-i18n=wh_faq_h]").innerHTML;'
+    )
+    for idx, (_q_zh, _a_zh, q_en, a_en) in enumerate(WEBHOOK_FAQ, 1):
+        faq_js += (
+            f'I18N.en.wh_faq_q{idx}={_json.dumps(q_en, ensure_ascii=False)};'
+            f'I18N.en.wh_faq_a{idx}={_json.dumps(a_en, ensure_ascii=False)};'
+            f'ORIG.wh_faq_q{idx}=document.querySelector("[data-i18n=wh_faq_q{idx}]").innerHTML;'
+            f'ORIG.wh_faq_a{idx}=document.querySelector("[data-i18n=wh_faq_a{idx}]").innerHTML;'
+        )
+
     init_js = (
         f'I18N.en.seo_h={_json.dumps(meta["seo_heading_en"])};'
         f'I18N.en.seo_b={_json.dumps(meta["seo_body_en"])};'
         f'ORIG.seo_h=document.querySelector("[data-i18n=seo_h]").innerHTML;'
         f'ORIG.seo_b=document.querySelector("[data-i18n=seo_b]").innerHTML;'
-        f'document.getElementById("chkKind").value={_json.dumps(meta["kind"])};'
+        + faq_js
+        + f'document.getElementById("chkKind").value={_json.dumps(meta["kind"])};'
         f'document.getElementById("chkExpr").value={_json.dumps(meta["expr"])};'
         f'document.getElementById("chkTz").value={_json.dumps(meta["tz"])};'
         # The initial setLang() call runs before this block, so the per-route

@@ -20,6 +20,10 @@ the project adheres to [Semantic Versioning](https://semver.org/).
   entry, one-click demo presets (Feishu 19021 / DingTalk 310000 / WeCom 40008)
   that run local dry-run and render signature breakdown + error-code guide,
   plus clear conversion links to the free sandbox and Afdian Pro.
+- `/webhook-tester` visible 5-question FAQ (Feishu 19021 / DingTalk 310000 /
+  WeCom 40008 / dry-run privacy / Lark & heartbeat), matching `FAQPage`
+  JSON-LD, canonical `SoftwareApplication` URL per route, and a logged-out
+  "channel prefilled, create a free workspace" hint on the connect CTA.
 - `FeishuNotifier` now supports Feishu custom-bot HMAC-SHA256 signing
   (`timestamp\nsecret` as key, empty body), alongside DingTalk signing, and
   stored Feishu channel signing secrets are propagated by the watchdog.

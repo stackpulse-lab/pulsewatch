@@ -177,6 +177,20 @@ function assert(cond, msg) { if (!cond) { throw new Error(msg); } }
   assert(el("chanUrl").value === "https://open.feishu.cn/open-apis/bot/v2/hook/TOKEN123", "channel URL not prefilled");
   assert(el("chanSecret").value === "SECdemo", "channel secret not prefilled");
 
+  // Logged-out visitor: prefilled values survive and the console explains the next step.
+  el("dashWrap").style.display = "none";
+  el("authMsg").innerHTML = "";
+  el("chanKind").value = "";
+  el("chanUrl").value = "";
+  el("chanSecret").value = "";
+  globalThis.__focused = null;
+  el("whConnectBtn").onclick();
+  assert(globalThis.__tabClicked === '.tab[data-tab="console"]', "logged-out CTA must open console tab");
+  assert(el("chanUrl").value === "https://open.feishu.cn/open-apis/bot/v2/hook/TOKEN123", "logged-out channel URL not prefilled");
+  assert(el("chanSecret").value === "SECdemo", "logged-out channel secret not prefilled");
+  assert(el("authMsg").innerHTML.includes("prefilled"), "logged-out hint missing: " + el("authMsg").innerHTML);
+  assert(globalThis.__focused === "regEmail", "signup email should be focused, got " + globalThis.__focused);
+
   console.log("PASS");
 })().catch((err) => { console.error(err.message); process.exit(1); });
 """
@@ -661,6 +675,54 @@ class WebhookTesterPageTests(unittest.TestCase):
         self.assertIn('id="navWebhookTester" href="/webhook-tester"', home)
         self.assertIn("Webhook 调试（飞书/钉钉/企微）", home)
         self.assertIn('href="/webhook-tester"', home)
+
+    def test_webhook_faq_and_route_jsonld(self):
+        import html as _html
+        import re as _re
+        from pulsewatch.ui import WEBHOOK_FAQ
+
+        page = render_page(BASE, "0.2.2", "/webhook-tester")
+        blocks = _re.findall(
+            r'<script type="application/ld\+json">(.*?)</script>', page, _re.S
+        )
+        self.assertEqual(len(blocks), 1)
+        ld = json.loads(blocks[0])
+        graph = ld["@graph"]
+        app = next(item for item in graph if item["@type"] == "SoftwareApplication")
+        self.assertEqual(app["url"], BASE + "/webhook-tester")
+        faq = next(item for item in graph if item["@type"] == "FAQPage")
+        self.assertEqual(len(faq["mainEntity"]), len(WEBHOOK_FAQ))
+        self.assertGreaterEqual(len(WEBHOOK_FAQ), 5)
+        names = [q["name"] for q in faq["mainEntity"]]
+        for idx, (q_zh, a_zh, q_en, a_en) in enumerate(WEBHOOK_FAQ, 1):
+            self.assertIn(q_zh, names)
+            self.assertEqual(faq["mainEntity"][idx - 1]["acceptedAnswer"]["text"], a_zh)
+            self.assertIn(_html.escape(q_zh), page)
+            self.assertIn(_html.escape(a_zh), page)
+            self.assertIn(f'data-i18n="wh_faq_q{idx}"', page)
+            self.assertIn(f'data-i18n="wh_faq_a{idx}"', page)
+            self.assertIn(f'I18N.en.wh_faq_q{idx}=', page)
+            self.assertIn(f'I18N.en.wh_faq_a{idx}=', page)
+            self.assertIn(json.dumps(q_en, ensure_ascii=False), page)
+            self.assertIn(json.dumps(a_en, ensure_ascii=False), page)
+        self.assertIn('id="whFaq"', page)
+        self.assertIn("常见问题（FAQ）", page)
+        # Register English FAQ copy before the final setLang(lang) call.
+        self.assertLess(page.index("I18N.en.wh_faq_q1="), page.rindex("setLang(lang);"))
+        self.assertIn("19021", faq["mainEntity"][0]["name"])
+        self.assertIn("310000", faq["mainEntity"][1]["name"])
+        self.assertIn("40008", faq["mainEntity"][2]["name"])
+        # Every route gets a canonical SoftwareApplication URL; only the
+        # webhook tester carries the FAQPage graph.
+        for route in ("/", "/cron-dst-checker", "/systemd-oncalendar-checker", "/dead-mans-switch"):
+            other = render_page(BASE, "0.2.2", route)
+            other_block = _re.search(
+                r'<script type="application/ld\+json">(.*?)</script>', other, _re.S
+            ).group(1)
+            other_ld = json.loads(other_block)
+            self.assertEqual(other_ld["@type"], "SoftwareApplication")
+            self.assertEqual(other_ld["url"], BASE + ("/" if route == "/" else route))
+            self.assertNotIn("FAQPage", other_block)
 
     def test_sitemap_and_route_http_200(self):
         server, app = create_server(host="127.0.0.1", port=0, db_path=":memory:", base_url="http://127.0.0.1")
