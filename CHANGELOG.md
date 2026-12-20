@@ -24,6 +24,12 @@ the project adheres to [Semantic Versioning](https://semver.org/).
   WeCom 40008 / dry-run privacy / Lark & heartbeat), matching `FAQPage`
   JSON-LD, canonical `SoftwareApplication` URL per route, and a logged-out
   "channel prefilled, create a free workspace" hint on the connect CTA.
+- Limited Early Bird launch (first 20 seats): a ¥9.90 monthly Afdian order is
+  auto-upgraded to 365 days of Pro and auto-issued by email. The banner and all
+  conversion CTAs (pricing card, quota upgrade prompt, `/webhook-tester` CTA and
+  FAQ) now share one offer copy with a 3-step claim guide (choose the ¥9.90 plan,
+  leave an email, receive and activate the license), and the hardcoded
+  "20/20 left" counter was replaced with "ends when full" to avoid stale scarcity.
 - `FeishuNotifier` now supports Feishu custom-bot HMAC-SHA256 signing
   (`timestamp\nsecret` as key, empty body), alongside DingTalk signing, and
   stored Feishu channel signing secrets are propagated by the watchdog.

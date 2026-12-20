@@ -193,6 +193,9 @@ pulse.example.com {
 ## Pro 与离线 License
 
 - 免费 **3** 个监控位；Pro **50** 个（9.9 CNY/月 · 49 CNY/年，试运营）。
+  **限时早鸟**：前 20 名在 <https://afdian.com/a/stackpulse-lab> 选择 ¥9.90 月付档
+  （PulseWatch Pro 月付 / 早鸟破冰位）并填写常用邮箱，后端自动升级为 365 天 Pro 并邮件发码；
+  满 20 名后恢复原价（月付 30 天 / 年付 365 天 ¥49）。
   购买入口：<https://afdian.com/a/stackpulse-lab> 或
   [GitHub Issue 预约](https://github.com/stackpulse-lab/stackpulse-lab/issues)。
 - 激活码格式：`pw1.<base64url(payload)>.<base64url(HMAC-SHA256)>`，
@@ -264,14 +267,14 @@ DST 影响的是「任务该在几点跑」，请用在线 Cron/systemd 体检�
 ## 开发与测试
 
 ```bash
-python3 run_tests.py     # 纯标准库 unittest，当前 114 个测试
+python3 run_tests.py     # 纯标准库 unittest，当前 118 个测试
 ```
 
 覆盖：License 签发/篡改/过期/缺密钥、免费 3 与 Pro 50 配额、项目归属、
 级联删除、状态机边界（准点/迟到/丢失/恢复）、暂停、防重复告警、
 三类 Webhook 载荷与飞书/钉钉 HMAC-SHA256 加签、URL/邮箱脱敏、投递失败落库、
 HTTP 端到端（ping/徽章/控制台/安全头与限流）、Webhook 调试器（SSRF 白名单、
-6 次/分限流、dry-run 不落盘与 send 原始错误码）、SEO 路由与打包元数据。
+6 次/分限流、dry-run 不落盘与 send 原始错误码）、SEO 路由、早鸟定价与转化口径一致性、打包元数据。
 
 ## 路线图
 

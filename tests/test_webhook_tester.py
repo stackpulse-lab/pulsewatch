@@ -662,7 +662,7 @@ class WebhookTesterPageTests(unittest.TestCase):
         self.assertIn("签名拆解", page)
         self.assertIn("报错排查对照", page)
         self.assertIn(
-            "通道已打通 → 一键将此告警通道接入 PulseWatch 定时任务心跳监控（免费 3 位 / Pro 50 位 ¥9.9/月）",
+            "通道已打通 → 一键将此告警通道接入 PulseWatch 定时任务心跳监控（免费 3 位 / Pro 50 位早鸟 ¥9.9 首年）",
             page,
         )
         # Conversion links: free sandbox + Afdian Pro (monthly/yearly, auto-issued).
