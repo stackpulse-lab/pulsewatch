@@ -10,7 +10,15 @@ the project adheres to [Semantic Versioning](https://semver.org/).
 
 - Dedicated SEO landing routes `/cron-dst-checker`,
   `/systemd-oncalendar-checker`, `/dead-mans-switch` and `/webhook-tester`,
-  plus a 5-URL `sitemap.xml` and canonical links.
+  plus a 6-URL `sitemap.xml` and canonical links.
+- Zero-upload browser-local `/env-sanitizer` SEO landing page (in the homepage
+  top nav, tabs and `sitemap.xml`): 100% client-side JS detects and redacts
+  Aliyun / Tencent Cloud / DeepSeek / OpenAI / GitHub tokens, Feishu / DingTalk
+  / WeCom webhook URLs, DB URL passwords, private keys and generic secrets,
+  generates a safe redacted copy plus `.env.example`, ships a one-click
+  8-provider demo, and converts to `pip install leakpulse` and PulseWatch Pro.
+  No backend endpoint is called with user text; guarded by
+  `tests/test_env_sanitizer.py` (node syntax/behavior + no-network assertions).
 - Free stateless webhook tester (`/webhook-tester` + `POST /api/webhook-test`)
   for Feishu / Lark / DingTalk / WeCom bots: dry-run HMAC-SHA256 signature
   preview or live test send with raw platform errcode/code, official-host

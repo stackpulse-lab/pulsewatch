@@ -39,6 +39,323 @@ WEBHOOK_FAQ = [
 ]
 
 
+ENV_SANITIZER_HTML = '''
+  <section id="tab-envsanitizer" class="panel">
+    <div class="card">
+      <h2 data-i18n="env_h">在线 .env 密钥检测与一键脱敏（生成 .env.example）</h2>
+      <p class="muted" data-i18n="env_desc">纯前端本地计算、断网可用、零数据上传：所有正则匹配与脱敏都在你的浏览器内存里完成，页面不会向服务器发送任何文本。</p>
+      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
+        <span class="pill pill-up" data-i18n="env_badge1">100% 浏览器本地计算</span>
+        <span class="pill pill-new" data-i18n="env_badge2">零上传 · 不写日志 · 不落库</span>
+        <span class="pill pill-late" data-i18n="env_badge3">覆盖阿里云 / 腾讯云 / DeepSeek / OpenAI / GitHub / 飞书 / 钉钉 / 企微 Webhook</span>
+      </div>
+      <div style="margin-top:12px;">
+        <label for="envInput" data-i18n="env_in_lbl">粘贴 .env / 配置文件内容（仅在当前页面内存处理）</label>
+        <textarea id="envInput" class="mono" rows="9" style="width:100%;padding:10px;border-radius:8px;border:1px solid var(--border);background:#0b1224;color:var(--text);font-size:13px;" placeholder="DEEPSEEK_API_KEY=sk-...&#10;FEISHU_WEBHOOK=https://open.feishu.cn/open-apis/bot/v2/hook/..."></textarea>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-primary" id="envRunBtn" type="button" data-i18n="env_run">本地检测并脱敏</button>
+        <button class="btn" id="envPresetBtn" type="button" data-i18n="env_preset">一键填入示例（8 类密钥）</button>
+        <button class="btn" id="envClearBtn" type="button" data-i18n="env_clear">清空</button>
+      </div>
+      <div id="envMsg" style="margin-top:8px;"></div>
+      <div id="envResult" style="display:none;margin-top:14px;">
+        <div id="envStats" class="ok-box"></div>
+        <div class="grid2" style="margin-top:12px;">
+          <div>
+            <label for="envOutput" data-i18n="env_out_lbl">脱敏后的副本（可安全贴给 AI 排错）</label>
+            <textarea id="envOutput" class="mono" rows="8" readonly style="width:100%;padding:10px;border-radius:8px;border:1px solid var(--border);background:#070c18;color:var(--text);font-size:12px;"></textarea>
+            <button class="btn" id="envCopyBtn" type="button" style="margin-top:6px;" data-i18n="env_copy">复制脱敏副本</button>
+          </div>
+          <div>
+            <label for="envExample" data-i18n="env_ex_lbl">生成的 .env.example（可安全提交 Git）</label>
+            <textarea id="envExample" class="mono" rows="8" readonly style="width:100%;padding:10px;border-radius:8px;border:1px solid var(--border);background:#070c18;color:var(--text);font-size:12px;"></textarea>
+            <button class="btn" id="envCopyExampleBtn" type="button" style="margin-top:6px;" data-i18n="env_copy_ex">复制 .env.example</button>
+          </div>
+        </div>
+        <div style="margin-top:12px;"><strong data-i18n="env_findings_h">检测到的敏感项（仅展示掩码，不回显原文）</strong><div id="envFindings" class="muted" style="margin-top:6px;font-size:13px;"></div></div>
+        <div id="envCta" class="ok-box" style="margin-top:14px;">
+          <strong data-i18n="env_cta_h">脱敏完成 → 两步堵住密钥泄露与定时任务静默失联</strong>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
+            <div style="flex:1 1 260px;background:rgba(2,132,199,.12);border:1px solid #0ea5e955;border-radius:9px;padding:12px;">
+              <div style="font-weight:600;" data-i18n="env_cta_leak_h">① 防密钥进入 Git / CI / 历史</div>
+              <div class="muted" style="margin:4px 0 8px;" data-i18n="env_cta_leak_p">安装零依赖开源扫描器 LeakPulse，提交前与 CI 自动拦截：<code>pip install leakpulse</code></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-primary" id="envCopyPipBtn" type="button" data-i18n="env_copy_pip">复制 pip install leakpulse</button>
+                <a class="btn" href="https://pypi.org/project/leakpulse/" target="_blank" rel="noopener">PyPI</a>
+                <a class="btn" href="https://github.com/stackpulse-lab/leakpulse" target="_blank" rel="noopener">GitHub</a>
+              </div>
+            </div>
+            <div style="flex:1 1 260px;background:rgba(34,197,94,.10);border:1px solid #22c55e55;border-radius:9px;padding:12px;">
+              <div style="font-weight:600;" data-i18n="env_cta_mon_h">② 盯住定时任务与备份，别让它们静默失败</div>
+              <div class="muted" style="margin:4px 0 8px;" data-i18n="env_cta_mon_p">PulseWatch 心跳监控：任务超时未上报自动告警到飞书 / 企微 / 钉钉，恢复后再通知一次。免费 3 位；Pro 50 位早鸟 ¥9.9 首年（限前 20 名，选 ¥9.90 月付档自动升级 365 天；原价 ¥9.9/月 / ¥49/年，爱发电自动发码）。</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-primary" id="envMonBtn" type="button" data-i18n="env_mon_btn">去控制台建免费心跳（3 位）</button>
+                <a class="btn" href="https://afdian.com/a/stackpulse-lab" target="_blank" rel="noopener" data-i18n="env_pro_link">Pro 早鸟 ¥9.9 首年 · 爱发电自动发码</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+'''
+
+# Deliberately a plain Python string (not an f-string) so JS regex/braces stay
+# readable.  This block must stay 100% client-side: no fetch/XHR/beacon/network.
+ENV_SANITIZER_SCRIPT = r'''
+// ---- ENV_SANITIZER_START ----
+Object.assign(I18N.en, {
+  nav_env: ".env Sanitizer (Zero Upload)",
+  tab_env: "5. .env Secret Sanitizer",
+  env_h: "Online .env Secret Detector & One-Click Redactor (.env.example Generator)",
+  env_desc: "100% browser-local, works offline, zero upload: all regex matching and redaction run in your browser memory. Nothing is ever sent to the server.",
+  env_badge1: "100% browser-local",
+  env_badge2: "Zero upload · no logs · no storage",
+  env_badge3: "Covers Aliyun / Tencent / DeepSeek / OpenAI / GitHub / Feishu / DingTalk / WeCom Webhooks",
+  env_in_lbl: "Paste .env or config content (processed in this page's memory only)",
+  env_run: "Detect & redact locally",
+  env_preset: "Fill demo example (8 secret types)",
+  env_clear: "Clear",
+  env_out_lbl: "Redacted copy (safe to paste to AI for debugging)",
+  env_ex_lbl: "Generated .env.example (safe to commit)",
+  env_copy: "Copy redacted copy",
+  env_copy_ex: "Copy .env.example",
+  env_findings_h: "Detected secrets (masked preview only, raw values never echoed)",
+  env_cta_h: "Redaction done -> close both gaps: secret leaks and silent cron failures",
+  env_cta_leak_h: "1) Keep secrets out of Git / CI / history",
+  env_cta_leak_p: "Install zero-dependency LeakPulse to block secrets in pre-commit and CI: <code>pip install leakpulse</code>",
+  env_copy_pip: "Copy pip install leakpulse",
+  env_cta_mon_h: "2) Watch cron jobs and backups so they never fail silently",
+  env_cta_mon_p: "PulseWatch heartbeat monitoring alerts Feishu / WeCom / DingTalk once when a job misses period + grace, and once on recovery. 3 free slots; Pro 50 slots at Early Bird ¥9.9 first year (first 20 seats; pick the ¥9.90 monthly plan to auto-upgrade to 365 days; regular ¥9.9/mo or ¥49/yr, auto-issued on Afdian).",
+  env_mon_btn: "Create a free heartbeat (3 slots)",
+  env_pro_link: "Pro Early Bird ¥9.9 first year · auto-issued on Afdian"
+});
+const ENV_PRESET_TEXT = [
+  "# Production .env (synthetic demo values, never paste real keys)",
+  "ALIYUN_ACCESS_KEY_ID=LTAIEXAMPLEONLY123456",
+  "ALIYUN_ACCESS_KEY_SECRET=ExampleOnlySecretValue1234567890",
+  "TENCENTCLOUD_SECRET_ID=AKIDEXAMPLEONLY1234567890",
+  "TENCENTCLOUD_SECRET_KEY=ExampleOnlyTencentSecret123456",
+  "DEEPSEEK_API_KEY=sk-exampleonly1234567890abcdef1234",
+  "OPENAI_API_KEY=sk-proj-exampleonly1234567890abcdef",
+  "GITHUB_TOKEN=ghp_EXAMPLEONLY1234567890abcdef123456",
+  "FEISHU_WEBHOOK=https://open.feishu.cn/open-apis/bot/v2/hook/example-only-0000",
+  "DINGTALK_WEBHOOK=https://oapi.dingtalk.com/robot/send?access_token=exampleonly123456",
+  "WECOM_WEBHOOK=https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=example-only-0000",
+  "DATABASE_URL=postgres://app:exampleonlypass@db.internal:5432/app",
+  "NODE_ENV=production"
+].join("\n");
+function envMaskKeep(s, head, tail) {
+  s = String(s || "");
+  if (s.length <= head + tail + 2) return s.slice(0, 1) + "***";
+  return s.slice(0, head) + "***" + s.slice(-tail);
+}
+function envMaskUrl(s) {
+  return String(s || "").replace(/^([a-z][a-z0-9+.-]*:\/\/[^/?#\s]+).*$/i, "$1/***");
+}
+function envStrongRules() {
+  return [
+    {id: "feishu-webhook", label: "飞书 / Lark Webhook", sev: "high",
+     re: /https:\/\/open\.(?:feishu\.cn|larksuite\.com)\/open-apis\/bot\/v2\/hook\/[A-Za-z0-9_-]+/,
+     mask: function (v) { return v.replace(this.re, function (m) { return m.replace(/\/hook\/.*$/, "/hook/***"); }); },
+     example: function (v) { return v.replace(this.re, function (m) { return m.replace(/\/hook\/.*$/, "/hook/<your-feishu-token>"); }); }},
+    {id: "dingtalk-webhook", label: "钉钉 Webhook", sev: "high",
+     re: /https:\/\/oapi\.dingtalk\.com\/robot\/send\?access_token=[A-Za-z0-9]+/,
+     mask: function (v) { return v.replace(this.re, function (m) { return m.replace(/access_token=[^&]+/, "access_token=***"); }); },
+     example: function (v) { return v.replace(this.re, "https://oapi.dingtalk.com/robot/send?access_token=<your-access-token>"); }},
+    {id: "wecom-webhook", label: "企业微信 Webhook", sev: "high",
+     re: /https:\/\/qyapi\.weixin\.qq\.com\/cgi-bin\/webhook\/send\?key=[A-Za-z0-9_-]+/,
+     mask: function (v) { return v.replace(this.re, function (m) { return m.replace(/key=[^&]+/, "key=***"); }); },
+     example: function (v) { return v.replace(this.re, "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=<your-wecom-key>"); }},
+    {id: "private-key", label: "私钥块", sev: "high",
+     re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+     mask: function (v) { return v.replace(this.re, "<REDACTED_PRIVATE_KEY>"); },
+     example: function (v) { return v.replace(this.re, "<your_private_key>"); }},
+    {id: "github-token", label: "GitHub Token", sev: "high",
+     re: /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/,
+     mask: function (v) { return v.replace(this.re, function (m) { return envMaskKeep(m, 5, 4); }); },
+     example: function (v) { return v.replace(this.re, "<your_github_token>"); }},
+    {id: "aliyun-access-key-id", label: "阿里云 AccessKey ID", sev: "high",
+     re: /\bLTAI[A-Za-z0-9]{12,24}\b/,
+     mask: function (v) { return v.replace(this.re, function (m) { return envMaskKeep(m, 4, 4); }); },
+     example: function (v) { return v.replace(this.re, "<your_aliyun_access_key_id>"); }},
+    {id: "tencent-secret-id", label: "腾讯云 SecretId", sev: "high",
+     re: /\bAKID[A-Za-z0-9]{13,40}\b/,
+     mask: function (v) { return v.replace(this.re, function (m) { return envMaskKeep(m, 4, 4); }); },
+     example: function (v) { return v.replace(this.re, "<your_tencent_secret_id>"); }},
+    {id: "llm-api-key", label: "大模型 API Key", sev: "high",
+     re: /\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{20,}\b/,
+     mask: function (v) { return v.replace(this.re, function (m) { return envMaskKeep(m, 5, 4); }); },
+     example: function (v) { return v.replace(this.re, "<your_api_key>"); }},
+    {id: "db-url-password", label: "数据库 / URL 内嵌密码", sev: "high",
+     re: /((?:mysql|postgres|postgresql|redis|rediss|mongodb|amqp|amqps|https?):\/\/[^:\s/@]+:)([^@\s/]+)(@)/,
+     mask: function (v) { return v.replace(this.re, function (m, p1, p2, p3) { return p1 + "***" + p3; }); },
+     example: function (v) { return v.replace(this.re, function (m, p1, p2, p3) { return p1 + "<your_password>" + p3; }); }},
+    {id: "bearer-token", label: "Bearer Token", sev: "high",
+     re: /\bBearer\s+[A-Za-z0-9._~+\/-]{12,}=*/i,
+     mask: function (v) { return v.replace(this.re, "Bearer ***"); },
+     example: function (v) { return v.replace(this.re, "Bearer <your_token>"); }}
+  ];
+}
+function envIsPlaceholder(v) {
+  return /^(<[^>]*>|\$\{[^}]*\}|your[_-].*|change[_-]?me|replace[_-]?me|todo|none|null|true|false|\d+|\*+|-+)$/i.test(String(v || "").trim());
+}
+function envMatchValue(key, raw) {
+  var val = String(raw == null ? "" : raw).trim();
+  var quote = "";
+  if (val.length >= 2 && (val.charAt(0) === '"' || val.charAt(0) === "'") && val.charAt(val.length - 1) === val.charAt(0)) {
+    quote = val.charAt(0); val = val.slice(1, -1);
+  }
+  var up = String(key || "").toUpperCase();
+  var rules = envStrongRules();
+  for (var i = 0; i < rules.length; i++) {
+    var r = rules[i];
+    if (!r.re.test(val)) continue;
+    var det = {id: r.id, label: r.label, sev: r.sev, strong: true, masked: r.mask.call(r, val), example: r.example.call(r, val)};
+    if (r.id === "llm-api-key") {
+      if (up.indexOf("DEEPSEEK") >= 0) {
+        det = {id: "deepseek-key", label: "DeepSeek API Key", sev: "high", strong: true, masked: det.masked, example: det.example.replace("<your_api_key>", "<your_deepseek_api_key>")};
+      } else if (up.indexOf("OPENAI") >= 0 || /^sk-(?:proj-|svcacct-)/.test(val)) {
+        det = {id: "openai-key", label: "OpenAI API Key", sev: "high", strong: true, masked: det.masked, example: det.example.replace("<your_api_key>", "<your_openai_api_key>")};
+      }
+    }
+    det.masked = quote + det.masked + quote;
+    det.example = quote + det.example + quote;
+    return det;
+  }
+  if (envIsPlaceholder(val) || val.length < 4) return null;
+  var keyRule = null;
+  if (/ALIYUN/.test(up) && /SECRET/.test(up)) {
+    keyRule = {id: "aliyun-access-key-secret", label: "阿里云 AccessKey Secret", sev: "high", example: "<your_aliyun_access_key_secret>"};
+  } else if (/TENCENT|TXY/.test(up) && /SECRET_?KEY/.test(up)) {
+    keyRule = {id: "tencent-secret-key", label: "腾讯云 SecretKey", sev: "high", example: "<your_tencent_secret_key>"};
+  } else if (/(^|_)(API_?KEY|SECRET|TOKEN|PASSWORD|PASSWD|PRIVATE_KEY|ACCESS_KEY|AUTH|CREDENTIAL|WEBHOOK|SIGNING_KEY)(_|$)/.test(up) || /(KEY|TOKEN|SECRET|PASSWORD)$/.test(up)) {
+    keyRule = {id: "generic-secret", label: "通用密钥 / 口令", sev: "medium", example: "<your_" + (String(key || "secret").toLowerCase().replace(/[^a-z0-9]+/g, "_")) + ">"};
+  }
+  if (!keyRule) return null;
+  var masked = /:\/\//.test(val) ? envMaskUrl(val) : envMaskKeep(val, 3, 2);
+  return {id: keyRule.id, label: keyRule.label, sev: keyRule.sev, strong: false,
+          masked: quote + masked + quote, example: quote + keyRule.example + quote};
+}
+function sanitizeEnvText(text) {
+  var src = String(text == null ? "" : text).replace(/\r\n?/g, "\n");
+  var lines = src.split("\n");
+  var outLines = [], exLines = [], findings = [];
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i];
+    var trimmed = line.trim();
+    if (!trimmed || trimmed.charAt(0) === "#") { outLines.push(line); exLines.push(line); continue; }
+    var m = /^(\s*(?:export\s+)?)([A-Za-z_][A-Za-z0-9_.-]*)\s*=\s*(.*)$/.exec(line);
+    if (m) {
+      var det = envMatchValue(m[2], m[3]);
+      if (det) {
+        outLines.push(m[1] + m[2] + "=" + det.masked);
+        exLines.push(m[1] + m[2] + "=" + det.example);
+        findings.push({line: i + 1, key: m[2], id: det.id, label: det.label, sev: det.sev, preview: det.masked});
+      } else {
+        outLines.push(line); exLines.push(line);
+      }
+      continue;
+    }
+    var raw = envMatchValue("", line);
+    if (raw && raw.strong) {
+      outLines.push(raw.masked); exLines.push(raw.example);
+      findings.push({line: i + 1, key: "(text)", id: raw.id, label: raw.label, sev: raw.sev, preview: raw.masked});
+    } else {
+      outLines.push(line); exLines.push(line);
+    }
+  }
+  return {output: outLines.join("\n"), example: exLines.join("\n"), findings: findings, scanned: lines.length};
+}
+function envShowMsg(ok, text) {
+  var el = document.getElementById("envMsg");
+  if (el) el.innerHTML = text ? "<div class=\"" + (ok ? "ok-box" : "err-box") + "\">" + esc(text) + "</div>" : "";
+}
+function envRun() {
+  var input = document.getElementById("envInput");
+  var box = document.getElementById("envResult");
+  var text = input && input.value ? input.value : "";
+  if (!text.trim()) {
+    envShowMsg(false, tr("请先粘贴 .env 内容，或点击「一键填入示例」。", "Paste some .env content first, or click the demo example button."));
+    if (box) box.style.display = "none";
+    return null;
+  }
+  envShowMsg(true, "");
+  var res = sanitizeEnvText(text);
+  var out = document.getElementById("envOutput");
+  var ex = document.getElementById("envExample");
+  if (out) out.value = res.output;
+  if (ex) ex.value = res.example;
+  var stats = document.getElementById("envStats");
+  if (stats) {
+    if (res.findings.length) {
+      stats.className = "ok-box";
+      stats.textContent = tr(
+        "已在本地浏览器脱敏 " + res.findings.length + " 项敏感信息（扫描 " + res.scanned + " 行）— 未向任何服务器发送数据。",
+        "Redacted " + res.findings.length + " secrets locally in your browser (scanned " + res.scanned + " lines) — nothing was sent to any server."
+      );
+    } else {
+      stats.className = "warn-box";
+      stats.textContent = tr(
+        "未匹配到已知密钥规则（扫描 " + res.scanned + " 行）。请人工复核自定义格式密钥；本页不会上传任何文本。",
+        "No known secret patterns matched (" + res.scanned + " lines scanned). Review custom formats manually; nothing is uploaded."
+      );
+    }
+  }
+  var fl = document.getElementById("envFindings");
+  if (fl) {
+    if (!res.findings.length) {
+      fl.innerHTML = "<span class=\"muted\">" + esc(tr("未发现敏感项。", "No secrets detected.")) + "</span>";
+    } else {
+      fl.innerHTML = res.findings.map(function (f) {
+        var cls = f.sev === "high" ? "pill-down" : "pill-late";
+        return "<div style=\"padding:5px 0;border-bottom:1px solid var(--border);\"><span class=\"pill " + cls + "\">" + esc(f.sev.toUpperCase()) + "</span> " +
+          esc(tr("第 ", "line ") + f.line + tr(" 行", "")) + " · <code>" + esc(f.key) + "</code> · " + esc(f.label) + " · <code>" + esc(f.preview) + "</code></div>";
+      }).join("");
+    }
+  }
+  if (box) box.style.display = "block";
+  var cta = document.getElementById("envCta");
+  if (cta) cta.style.display = "block";
+  return res;
+}
+function envPreset() {
+  var input = document.getElementById("envInput");
+  if (input) input.value = ENV_PRESET_TEXT;
+  return envRun();
+}
+function envClear() {
+  var input = document.getElementById("envInput");
+  if (input) input.value = "";
+  var box = document.getElementById("envResult");
+  if (box) box.style.display = "none";
+  envShowMsg(true, "");
+  var fl = document.getElementById("envFindings");
+  if (fl) fl.innerHTML = "";
+}
+var _envRunBtn = document.getElementById("envRunBtn");
+if (_envRunBtn) _envRunBtn.onclick = envRun;
+var _envPresetBtn = document.getElementById("envPresetBtn");
+if (_envPresetBtn) _envPresetBtn.onclick = envPreset;
+var _envClearBtn = document.getElementById("envClearBtn");
+if (_envClearBtn) _envClearBtn.onclick = envClear;
+var _envCopyBtn = document.getElementById("envCopyBtn");
+if (_envCopyBtn) _envCopyBtn.onclick = function () { copyText(document.getElementById("envOutput").value, _envCopyBtn); };
+var _envCopyExBtn = document.getElementById("envCopyExampleBtn");
+if (_envCopyExBtn) _envCopyExBtn.onclick = function () { copyText(document.getElementById("envExample").value, _envCopyExBtn); };
+var _envCopyPipBtn = document.getElementById("envCopyPipBtn");
+if (_envCopyPipBtn) _envCopyPipBtn.onclick = function () { copyText("pip install leakpulse", _envCopyPipBtn); };
+var _envMonBtn = document.getElementById("envMonBtn");
+if (_envMonBtn) _envMonBtn.onclick = function () {
+  var tab = document.querySelector('.tab[data-tab="console"]');
+  if (tab) tab.click();
+  var email = document.getElementById("regEmail");
+  if (email && email.focus) email.focus();
+};
+// ---- ENV_SANITIZER_END ----
+'''
+
 def render_index(base_url: str, version: str) -> str:
     safe_base = html.escape(base_url.rstrip("/"))
     safe_ver = html.escape(version)
@@ -121,7 +438,7 @@ footer {{ margin-top:24px; padding-top:14px; border-top:1px solid var(--border);
 <div class="wrap">
   <header>
     <div class="brand"><span class="dot"></span><div><h1>PulseWatch <span class="sub" data-i18n="brand_sub">栈脉工坊 · v{safe_ver}</span></h1><div class="sub" data-i18n="tagline">Cron / systemd 免费在线体检 + 零依赖定时任务心跳监控</div></div></div>
-    <div class="nav"><a class="btn btn-primary" id="navWebhookTester" href="/webhook-tester" data-i18n="nav_wh">Webhook 调试（飞书/钉钉/企微）</a><a class="btn" href="https://github.com/stackpulse-lab/pulsewatch" target="_blank" rel="noopener">GitHub</a><a class="btn" href="https://github.com/stackpulse-lab" target="_blank" rel="noopener" data-i18n="more_tools">更多工具</a><button class="btn" id="langBtn" type="button">English</button></div>
+    <div class="nav"><a class="btn btn-primary" id="navEnvSanitizer" href="/env-sanitizer" data-i18n="nav_env">.env 脱敏（零上传）</a><a class="btn" id="navWebhookTester" href="/webhook-tester" data-i18n="nav_wh">Webhook 调试（飞书/钉钉/企微）</a><a class="btn" href="https://github.com/stackpulse-lab/pulsewatch" target="_blank" rel="noopener">GitHub</a><a class="btn" href="https://github.com/stackpulse-lab" target="_blank" rel="noopener" data-i18n="more_tools">更多工具</a><button class="btn" id="langBtn" type="button">English</button></div>
   </header>
 
   <div id="earlyBirdBar" style="margin:12px 0 14px;padding:11px 14px;border:1px solid rgba(245,158,11,.45);background:rgba(245,158,11,.08);border-radius:10px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
@@ -137,6 +454,7 @@ footer {{ margin-top:24px; padding-top:14px; border-top:1px solid var(--border);
     <button class="tab" data-tab="console" data-i18n="tab_console">2. 心跳监控控制台</button>
     <button class="tab" data-tab="pricing" data-i18n="tab_pricing">3. 方案与定价（免费 / Pro）</button>
     <button class="tab" data-tab="webhook" data-i18n="tab_webhook">4. Webhook 调试 / 验签</button>
+    <button class="tab" data-tab="envsanitizer" data-i18n="tab_env">5. .env 脱敏（零上传）</button>
   </div>
 
   <section id="tab-checker" class="panel active">
@@ -305,6 +623,7 @@ footer {{ margin-top:24px; padding-top:14px; border-top:1px solid var(--border);
     </div>
   </section>
 
+{ENV_SANITIZER_HTML}
   <footer><span>© 2026 StackPulse Lab · 栈脉工坊</span><span><code>{safe_base}/ping/&lt;token&gt;</code> · <a href="/healthz">/healthz</a></span></footer>
 </div>
 <script>
@@ -485,6 +804,7 @@ if(_whConnect)_whConnect.onclick=()=>{{
     const em=document.getElementById("regEmail");if(em&&em.focus)em.focus();
   }}else if(u&&u.focus){{u.focus();}}
 }};
+{ENV_SANITIZER_SCRIPT}
 </script></body></html>"""
 
 
@@ -541,6 +861,19 @@ SEO_ROUTES = {
         "seo_body_zh": "在任意 cron 任务或 systemd 服务末尾追加 <code>&amp;&amp; curl -fsS -m 10 --retry 3 https://hook.kogasa.xyz/ping/&lt;token&gt;</code>。一旦任务超过「周期 + 宽限时间」未报到，PulseWatch 会向你的飞书、企业微信或钉钉群推送一次失联告警，并在恢复后通知一次，绝不刷屏。",
         "seo_heading_en": "Monitor Silent Cron & Backup Failures with One curl Call",
         "seo_body_en": "Append <code>&amp;&amp; curl -fsS -m 10 --retry 3 https://hook.kogasa.xyz/ping/&lt;token&gt;</code> to any cron job or systemd service. If a job misses its period + grace window, PulseWatch alerts your Feishu, WeCom, or DingTalk group once and notifies again upon recovery.",
+    },
+    "/env-sanitizer": {
+        "title": "在线 .env 密钥脱敏与 .env.example 生成器（纯浏览器零上传）| .env Sanitizer & Secret Redactor | PulseWatch",
+        "desc": "免登录在线 .env 脱敏工具：纯前端本地计算、零上传、断网可用，自动识别并掩码阿里云 / 腾讯云 / DeepSeek / OpenAI / GitHub / 飞书 / 钉钉 / 企业微信 Webhook 等密钥，一键复制脱敏副本与 .env.example，并可配合 pip install leakpulse 防止密钥进入 Git。Free browser-only .env sanitizer and .env.example generator with zero upload.",
+        "og_title": "在线 .env 密钥脱敏与 .env.example 生成器 — 纯浏览器零上传 | PulseWatch",
+        "tab": "envsanitizer",
+        "kind": "cron",
+        "expr": "0 2 * * *",
+        "tz": "Asia/Shanghai",
+        "seo_heading_zh": "把 .env 贴给 AI 排错或提交仓库前，先做本地密钥脱敏",
+        "seo_body_zh": "所有检测与脱敏都在浏览器内存完成，不向服务器发送任何文本：覆盖阿里云、腾讯云、DeepSeek、OpenAI、GitHub、飞书 / 钉钉 / 企微 Webhook、数据库连接串密码与私钥块，一键生成可安全分享的脱敏副本和可提交的 <code>.env.example</code>。仓库与 CI 防泄露请用 <code>pip install leakpulse</code>，定时任务防静默失联可接入 PulseWatch 心跳监控（免费 3 位；Pro 50 位早鸟 ¥9.9 首年，限前 20 名）。",
+        "seo_heading_en": "Redact .env secrets locally before pasting to AI or committing",
+        "seo_body_en": "All matching and redaction run in your browser memory — no text is ever uploaded. Covers Aliyun, Tencent Cloud, DeepSeek, OpenAI, GitHub tokens, Feishu / DingTalk / WeCom webhook URLs, database URL passwords and private keys, generating a safe-to-share redacted copy plus a committable <code>.env.example</code>. Block leaks in Git and CI with <code>pip install leakpulse</code>, and watch cron jobs with PulseWatch heartbeats (3 free / 50 Pro slots · Early Bird ¥9.9 first year, first 20 seats).",
     },
     "/webhook-tester": {
         "title": "飞书/钉钉/企业微信 Webhook 在线调试与 HMAC 加签验签 | Feishu DingTalk WeCom Webhook Tester | PulseWatch",
@@ -600,6 +933,7 @@ def render_page(base_url: str, version: str, route: str = "/") -> str:
         '<a href="/systemd-oncalendar-checker" data-i18n="nav_sd">systemd OnCalendar 体检</a>'
         '<a href="/dead-mans-switch" data-i18n="nav_dms">定时任务心跳监控</a>'
         '<a href="/webhook-tester" data-i18n="nav_wh">Webhook 调试</a>'
+        '<a href="/env-sanitizer" data-i18n="nav_env">.env 脱敏</a>'
         '</div></div>\n  <footer>'
     )
     page = page.replace("  <footer>", seo_card, 1)

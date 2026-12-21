@@ -17,6 +17,7 @@ PulseWatch 给 cron、systemd timer 和 CI 任务加一条「死了会叫你」�
 | <https://hook.kogasa.xyz/systemd-oncalendar-checker> | `OnCalendar=` 解析、快捷写法、星期与日期语义 |
 | <https://hook.kogasa.xyz/dead-mans-switch> | 心跳监控说明与免费 3 个监控位入口 |
 | <https://hook.kogasa.xyz/webhook-tester> | 飞书 / 钉钉 / 企业微信 Webhook 在线调试、HMAC-SHA256 加签验签与发送测试 |
+| <https://hook.kogasa.xyz/env-sanitizer> | 纯浏览器零上传 `.env` 密钥检测与一键脱敏、生成 `.env.example`（阿里云/腾讯云/DeepSeek/OpenAI/GitHub/飞书/钉钉/企微 Webhook） |
 
 ---
 
@@ -65,6 +66,7 @@ PulseWatch 给 cron、systemd timer 和 CI 任务加一条「死了会叫你」�
   并把表达式预填到监控名，避免「体检通过就以为任务真的会跑」。
 - **免登录即用**：体检不需要注册；首页还提供 **免注册 24 小时临时心跳沙盒**（`POST /api/sandbox` → `curl /ping/try_...` → `GET /api/sandbox/<token>` 实时确认），先看到绿灯再决定是否创建 `pwk_` 工作区。
 - **Webhook 在线调试**：`/webhook-tester` 支持飞书 / Lark / 钉钉 / 企业微信群机器人，dry-run 本地计算 HMAC-SHA256 签名并返回请求预览、签名拆解与报错排查对照（不发外网），或真实发送测试消息并展示平台原始 `errcode`/`code` 与中文排查建议；页面内置「一键填入示例（飞书 19021 / 钉钉 310000 / 企微 40008）」让无现成 Webhook 的访客 3 秒体验，调试通过后可一键带入控制台告警通道或进入免费心跳沙盒；页尾附 5 条高意图 FAQ 与对应 `FAQPage` 结构化数据，未登录访客带入通道时会提示先创建免费工作区（预填内容保留）。
+- **.env 零上传脱敏**：`/env-sanitizer` 100% 在浏览器本地 JS 完成密钥检测与脱敏（不向服务端 POST 任何文本、不写日志、不落库、断网可用），内置一键示例覆盖阿里云 / 腾讯云 / DeepSeek / OpenAI / GitHub / 飞书 / 钉钉 / 企业微信 Webhook 与数据库连接串密码，输出可安全贴给 AI 的脱敏副本和可提交的 `.env.example`，并自然导流至 `pip install leakpulse` 与 PulseWatch 早鸟 Pro。
 - **实时徽章**：`/badge/<token>.svg`，无需登录，可直接嵌入 README。
 - **双语控制台**：中文 / English 一键切换，动态列表、空状态与操作按钮随语言重绘；
   Pro 激活成功后清空输入框、展示到期日（UTC）并给出「配告警通道 → 建心跳监控」下一步引导。
@@ -277,14 +279,16 @@ DST 影响的是「任务该在几点跑」，请用在线 Cron/systemd 体检�
 ## 开发与测试
 
 ```bash
-python3 run_tests.py     # 纯标准库 unittest，当前 127 个测试
+python3 run_tests.py     # 纯标准库 unittest，当前 133 个测试
 ```
 
 覆盖：License 签发/篡改/过期/缺密钥、免费 3 与 Pro 50 配额、项目归属、
 级联删除、状态机边界（准点/迟到/丢失/恢复）、暂停、防重复告警、
 三类 Webhook 载荷与飞书/钉钉 HMAC-SHA256 加签、URL/邮箱脱敏、投递失败落库、
 HTTP 端到端（ping/徽章/控制台/安全头与限流）、Webhook 调试器（SSRF 白名单、
-6 次/分限流、dry-run 不落盘与 send 原始错误码）、SEO 路由、早鸟定价与转化口径一致性、打包元数据。
+6 次/分限流、dry-run 不落盘与 send 原始错误码）、`.env` 零上传脱敏器（`node --check`、
+无网络调用守卫、8 类密钥识别与 `.env.example` 占位符、脱敏结果不回显原文）、SEO 路由、
+暂停恢复重新计时与 schema v2 增量迁移、早鸟定价与转化口径一致性、打包元数据。
 
 ## 路线图
 
@@ -312,5 +316,7 @@ offline HMAC license bound to the buyer's email. Self-host with
 Free online Cron / systemd / DST checker: <https://hook.kogasa.xyz/cron-dst-checker>.
 Free Feishu / DingTalk / WeCom webhook tester & HMAC sign checker:
 <https://hook.kogasa.xyz/webhook-tester>.
+Browser-only `.env` secret sanitizer (zero upload, generates `.env.example`):
+<https://hook.kogasa.xyz/env-sanitizer>.
 
 License: MIT · StackPulse Lab / 栈脉工坊
