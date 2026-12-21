@@ -42,6 +42,7 @@ class AlertEvent:
     down_since_ts: Optional[int] = None
     project_name: Optional[str] = None
     base_url: Optional[str] = None
+    reference_ts: Optional[int] = None
 
     def ping_url(self) -> Optional[str]:
         if not self.base_url:
@@ -61,7 +62,7 @@ class AlertEvent:
                 f"🔴 心跳丢失：{where}{self.name}",
                 f"阈值：{self.period_seconds}s 周期 + {self.grace_seconds}s 宽限",
                 f"最后上报：{last}",
-                f"已持续：{max(0, (self.ts - (self.last_ping_ts or self.ts)) // 60)} 分钟",
+                f"已持续：{max(0, (self.ts - (self.reference_ts or self.last_ping_ts or self.ts)) // 60)} 分钟",
             ]
             if url:
                 lines.append(f"上报地址：{url}")
@@ -95,6 +96,23 @@ class HeartbeatEngine:
     # -- helpers -------------------------------------------------------
     def now(self, explicit: Optional[int] = None) -> int:
         return int(explicit if explicit is not None else self.clock())
+
+    @staticmethod
+    def _reference_ts(monitor: Dict[str, Any]) -> int:
+        """Baseline for timeout math: the latest of creation, ping, or resume.
+
+        ``resumed_ts`` is set when a paused monitor is resumed and cleared by
+        the next ping, so resuming restarts the clock without losing history.
+        """
+        refs = [int(monitor.get("created_ts") or 0)]
+        if monitor.get("last_ping_ts") is not None:
+            refs.append(int(monitor["last_ping_ts"]))
+        if monitor.get("resumed_ts") is not None:
+            refs.append(int(monitor["resumed_ts"]))
+        return max(refs)
+
+    def _is_fresh(self, monitor: Dict[str, Any]) -> bool:
+        return monitor.get("resumed_ts") is not None or monitor.get("last_ping_ts") is None
 
     def _validate_name(self, name: str) -> str:
         name = (name or "").strip()
@@ -167,6 +185,7 @@ class HeartbeatEngine:
             alert_state="ok",
             last_ping_ts=ts,
             down_since_ts=None,
+            resumed_ts=None,
             last_alert_ts=ts if recovered else monitor["last_alert_ts"],
         )
 
@@ -197,9 +216,7 @@ class HeartbeatEngine:
         ts = self.now(now)
         events: List[AlertEvent] = []
         for monitor in self.store.list_active_monitors():
-            reference = monitor["last_ping_ts"]
-            if reference is None:
-                reference = monitor["created_ts"]
+            reference = self._reference_ts(monitor)
             late_at = reference + monitor["period_seconds"]
             down_at = late_at + monitor["grace_seconds"]
 
@@ -227,6 +244,7 @@ class HeartbeatEngine:
                             down_since_ts=down_since,
                             project_name=monitor.get("project_name"),
                             base_url=self.base_url,
+                            reference_ts=reference,
                         )
                     )
                 elif monitor["status"] != "down":
@@ -235,13 +253,15 @@ class HeartbeatEngine:
                 if monitor["status"] != "late":
                     self.store.update_monitor(monitor["id"], status="late")
             else:
-                wanted = "new" if monitor["last_ping_ts"] is None else "up"
+                wanted = "new" if self._is_fresh(monitor) else "up"
                 if monitor["status"] != wanted:
                     self.store.update_monitor(monitor["id"], status=wanted)
         return events
 
-    def pause(self, monitor_id: int, paused: bool = True) -> Dict[str, Any]:
-        return self.store.pause_monitor(monitor_id, paused=paused)
+    def pause(
+        self, monitor_id: int, paused: bool = True, now: Optional[int] = None
+    ) -> Dict[str, Any]:
+        return self.store.pause_monitor(monitor_id, paused=paused, now=self.now(now))
 
     def dashboard(self, user_id: int, now: Optional[int] = None) -> Dict[str, Any]:
         """Read-only view for the console (no writes, safe to render)."""
@@ -249,7 +269,7 @@ class HeartbeatEngine:
         quota = self.user_limit(user_id, now=ts)
         monitors = []
         for monitor in self.store.list_monitors(user_id):
-            reference = monitor["last_ping_ts"] or monitor["created_ts"]
+            reference = self._reference_ts(monitor)
             deadline = reference + monitor["period_seconds"] + monitor["grace_seconds"]
             if monitor["paused"]:
                 state = "paused"
@@ -257,7 +277,7 @@ class HeartbeatEngine:
                 state = "down"
             elif ts > reference + monitor["period_seconds"]:
                 state = "late"
-            elif monitor["last_ping_ts"] is None:
+            elif self._is_fresh(monitor):
                 state = "new"
             else:
                 state = "up"

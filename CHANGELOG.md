@@ -37,6 +37,15 @@ the project adheres to [Semantic Versioning](https://semver.org/).
   language detection for non-Chinese browsers (`?lang=en` still wins).
 - GitHub Actions CI matrix on Python 3.9–3.13.
 
+### Fixed
+
+- Resuming a paused monitor now restarts the timeout clock from the resume
+  time and clears stale `alerted`/`down_since_ts` state, instead of firing an
+  immediate false `down` alert (and a delayed recovery notice) after a
+  maintenance window. The database migrates additively to schema v2 by adding
+  the nullable `monitors.resumed_ts` column without touching existing rows;
+  repeated pause/resume calls on an unchanged state are no-ops.
+
 ### Changed
 
 - `pyproject.toml` derives the version from `pulsewatch.__version__` instead of

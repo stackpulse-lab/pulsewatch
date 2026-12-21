@@ -77,7 +77,7 @@ PulseWatch 给 cron、systemd timer 和 CI 任务加一条「死了会叫你」�
 | --- | --- | --- |
 | `users` | 账户与套餐 | `plan`（`free`/`pro`）、`license_fingerprint`、`license_expires_ts` |
 | `projects` | 用户下的项目分组 | `user_id`、`name`（同用户唯一） |
-| `monitors` | 心跳监控位 | `token`（唯一）、`period_seconds`、`grace_seconds`、`status`、`alert_state`、`last_ping_ts`、`down_since_ts`、`paused` |
+| `monitors` | 心跳监控位 | `token`（唯一）、`period_seconds`、`grace_seconds`、`status`、`alert_state`、`last_ping_ts`、`down_since_ts`、`paused`、`resumed_ts` |
 | `pings` | 每次上报留痕 | `ts`、`source_ip`、`user_agent`、`status_code` |
 | `alerts` | 每次投递结果 | `kind`（`down`/`recovered`）、`channel`、`target_masked`、`ok`、`error` |
 
@@ -98,7 +98,11 @@ PulseWatch 给 cron、systemd timer 和 CI 任务加一条「死了会叫你」�
 - `alert_state=alerted` 期间无论轮询多少次都**不再重复**发送 down 告警。
 - 只有「已告警」状态收到 ping 才产生 `recovered` 事件；正常 ping 不打扰用户。
 - 从未上报的监控以 `created_ts` 为基准，避免「建了但没接」永远沉默。
-- 暂停（`paused=1`）的监控拒绝 ping、不评估；恢复后重新计时。
+- 暂停（`paused=1`）的监控拒绝 ping、不评估；恢复时以恢复时刻为基准重新计时
+  （`resumed_ts`）并清除旧的 `alerted` 状态，因此维护窗口后再恢复不会立刻误报
+  `down`，也不会为暂停前的旧告警补发恢复通知；旧 ping 与告警记录仍保留。
+- 数据库升级为 schema v2：启动时对旧库做纯增量迁移（仅 `ALTER TABLE` 增加可空
+  `resumed_ts` 列），不重写、不删除任何既有行。
 - 边界：`now == period` 仍算准时，`now == period + grace` 仍算未丢失；
   严格大于才升级状态，便于精确测试。
 
@@ -253,6 +257,12 @@ DST 影响的是「任务该在几点跑」，请用在线 Cron/systemd 体检�
 不会。只保存 ping 的时间、来源 IP（用于审计）与 User-Agent，
 不接收也不存储任务 stdout/stderr。
 
+**10. 暂停监控做维护，恢复后会立刻误报「心跳丢失」吗？**
+不会。暂停期间不评估、ping 返回 409；恢复时以恢复时刻为基准重新开始一个完整的
+`周期 + 宽限` 窗口，并清除暂停前残留的 `alerted` 状态，因此不会在恢复瞬间误报
+`down`，也不会为暂停前的旧告警补发 `recovered`。若恢复后任务仍未上报心跳，
+超过新的窗口后才会正常触发一次 `down` 告警。
+
 ## 安全边界
 
 - 默认只绑定 `127.0.0.1:8787`，由 Caddy/Cloudflare 提供 TLS；不要直接暴露明文端口。
@@ -267,7 +277,7 @@ DST 影响的是「任务该在几点跑」，请用在线 Cron/systemd 体检�
 ## 开发与测试
 
 ```bash
-python3 run_tests.py     # 纯标准库 unittest，当前 118 个测试
+python3 run_tests.py     # 纯标准库 unittest，当前 127 个测试
 ```
 
 覆盖：License 签发/篡改/过期/缺密钥、免费 3 与 Pro 50 配额、项目归属、

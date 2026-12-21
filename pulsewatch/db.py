@@ -12,7 +12,7 @@ import sqlite3
 import time
 from typing import Any, Dict, Iterable, List, Optional
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 FREE_MONITOR_LIMIT = 3
 PRO_MONITOR_LIMIT = 50
@@ -58,7 +58,8 @@ CREATE TABLE IF NOT EXISTS monitors (
     last_ping_ts   INTEGER,
     last_alert_ts  INTEGER,
     down_since_ts  INTEGER,
-    created_ts     INTEGER NOT NULL
+    created_ts     INTEGER NOT NULL,
+    resumed_ts     INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS idx_monitors_user ON monitors(user_id);
@@ -119,6 +120,7 @@ MONITOR_FIELDS = {
     "down_since_ts",
     "period_seconds",
     "grace_seconds",
+    "resumed_ts",
 }
 
 
@@ -183,6 +185,11 @@ class Store:
     # -- lifecycle -----------------------------------------------------
     def init_schema(self) -> None:
         self.conn.executescript(SCHEMA)
+        # Additive migration for databases created before schema v2: keep every
+        # existing row and only add the nullable ``resumed_ts`` column.
+        columns = {row["name"] for row in self.conn.execute("PRAGMA table_info(monitors)")}
+        if "resumed_ts" not in columns:
+            self.conn.execute("ALTER TABLE monitors ADD COLUMN resumed_ts INTEGER")
         self.conn.execute(
             "INSERT INTO schema_meta(key, value) VALUES('version', ?) "
             "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
@@ -381,11 +388,28 @@ class Store:
         self.conn.commit()
         return self.get_monitor(monitor_id)
 
-    def pause_monitor(self, monitor_id: int, paused: bool = True) -> Dict[str, Any]:
+    def pause_monitor(
+        self, monitor_id: int, paused: bool = True, now: Optional[int] = None
+    ) -> Dict[str, Any]:
+        """Pause or resume a monitor.
+
+        Resuming starts a fresh ``period + grace`` window from ``now`` and
+        clears any stale alert state, so a monitor paused during maintenance
+        never fires an immediate false ``down`` alert on resume.
+        """
+        monitor = self.get_monitor(monitor_id)
+        if bool(monitor["paused"]) == bool(paused):
+            return monitor
+        if paused:
+            return self.update_monitor(monitor_id, paused=1, status="paused")
+        now = int(now if now is not None else time.time())
         return self.update_monitor(
             monitor_id,
-            paused=1 if paused else 0,
-            status="paused" if paused else "new",
+            paused=0,
+            status="new",
+            alert_state="ok",
+            down_since_ts=None,
+            resumed_ts=now,
         )
 
     def delete_monitor(self, monitor_id: int) -> None:

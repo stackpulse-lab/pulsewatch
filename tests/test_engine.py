@@ -105,12 +105,14 @@ class EngineTest(unittest.TestCase):
         self.assertIn("从未上报", text)
 
     def test_paused_monitor_is_skipped_and_rejects_pings(self):
-        self.engine.pause(self.monitor["id"])
+        self.engine.pause(self.monitor["id"], now=BASE + 9_000)
         self.assertEqual(self.engine.check(now=BASE + 10_000), [])
         with self.assertRaises(db.MonitorPaused):
             self.ping(BASE + 10_001)
-        self.engine.pause(self.monitor["id"], paused=False)
-        self.assertEqual(len(self.engine.check(now=BASE + 10_002)), 1)
+        self.engine.pause(self.monitor["id"], paused=False, now=BASE + 10_002)
+        # Resuming restarts the clock: no immediate alert at BASE + 10_003.
+        self.assertEqual(self.engine.check(now=BASE + 10_003), [])
+        self.assertEqual(len(self.engine.check(now=BASE + 10_002 + 361)), 1)
 
     def test_unknown_token_raises(self):
         with self.assertRaises(db.NotFoundError):
