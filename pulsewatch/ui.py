@@ -107,7 +107,7 @@ ENV_SANITIZER_SCRIPT = r'''
 // ---- ENV_SANITIZER_START ----
 Object.assign(I18N.en, {
   nav_env: ".env Sanitizer (Zero Upload)",
-  tab_env: "5. .env Secret Sanitizer",
+  tab_env: ".env Secret Sanitizer",
   env_h: "Online .env Secret Detector & One-Click Redactor (.env.example Generator)",
   env_desc: "100% browser-local, works offline, zero upload: all regex matching and redaction run in your browser memory. Nothing is ever sent to the server.",
   env_badge1: "100% browser-local",
@@ -589,7 +589,7 @@ footer {{ margin-top:24px; padding-top:14px; border-top:1px solid var(--border);
     </div>
     <div class="card" id="ebHow" style="margin-top:12px;">
       <strong data-i18n="eb_how_h">如何领取早鸟 ¥9.9 首年 Pro（限前 20 名）？</strong>
-      <ol class="muted" style="margin:8px 0 0;padding-left:20px;" data-i18n="eb_how_steps"><li>打开爱发电，选择 ¥9.90 档（PulseWatch Pro 月付 / 早鸟破冰位）；</li><li>下单时填写常用邮箱（发码唯一凭证；备注里写邮箱同样有效）；</li><li>付款成功后自动签发 365 天离线激活码并邮件发送，在「2. 心跳监控控制台」粘贴激活即可；满 20 名后恢复原价（月付 30 天 / 年付 365 天 ¥49）。</li></ol>
+      <ol class="muted" style="margin:8px 0 0;padding-left:20px;" data-i18n="eb_how_steps"><li>打开爱发电，选择 ¥9.90 档（PulseWatch Pro 月付 / 早鸟破冰位）；</li><li>下单时填写常用邮箱（发码唯一凭证；备注里写邮箱同样有效）；</li><li>付款成功后自动签发 365 天离线激活码并邮件发送，在「心跳监控控制台」粘贴激活即可；满 20 名后恢复原价（月付 30 天 / 年付 365 天 ¥49）。</li></ol>
     </div>
   </section>
 
