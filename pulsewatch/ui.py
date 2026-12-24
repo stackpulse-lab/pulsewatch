@@ -597,13 +597,15 @@ footer {{ margin-top:24px; padding-top:14px; border-top:1px solid var(--border);
     <div class="card">
       <h2 data-i18n="wh_title">飞书 / 钉钉 / 企业微信 Webhook 在线调试与 HMAC-SHA256 加签验签</h2>
       <p class="muted" data-i18n="wh_desc">免登录即用：仅放行官方 HTTPS 443 Webhook 域名。dry-run 只在本机内存计算签名，不发外网；真实发送超时 5 秒。输入不写入数据库或日志。</p>
-      <div id="whPresets" style="margin-top:10px;padding:10px;border:1px dashed var(--border);border-radius:9px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-        <span class="muted" style="font-size:12px;" data-i18n="wh_preset_lbl">一键填入示例（飞书 19021 / 钉钉 310000 / 企微 40008）— 无需现成 Webhook，点击即本地 dry_run：</span>
-        <button class="btn" id="whPresetFeishu" type="button" data-wh-preset="feishu" data-i18n="wh_preset_feishu" onclick="whPreset('feishu')">一键填入 · 飞书 19021</button>
-        <button class="btn" id="whPresetDingtalk" type="button" data-wh-preset="dingtalk" data-i18n="wh_preset_dingtalk" onclick="whPreset('dingtalk')">一键填入 · 钉钉 310000</button>
-        <button class="btn" id="whPresetWecom" type="button" data-wh-preset="wecom" data-i18n="wh_preset_wecom" onclick="whPreset('wecom')">一键填入 · 企微 40008</button>
+      <div id="whPresets" style="margin-top:10px;padding:12px 14px;border:1px dashed var(--border);border-radius:9px;display:flex;flex-direction:column;gap:8px;">
+        <div class="muted" style="font-size:12px;" data-i18n="wh_preset_lbl">一键填入示例（飞书 19021 / 钉钉 310000 / 企微 40008）— 无需现成 Webhook，点击即本地 dry_run：</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button class="btn" id="whPresetFeishu" type="button" data-wh-preset="feishu" data-i18n="wh_preset_feishu" onclick="whPreset('feishu')">一键填入 · 飞书 19021</button>
+          <button class="btn" id="whPresetDingtalk" type="button" data-wh-preset="dingtalk" data-i18n="wh_preset_dingtalk" onclick="whPreset('dingtalk')">一键填入 · 钉钉 310000</button>
+          <button class="btn" id="whPresetWecom" type="button" data-wh-preset="wecom" data-i18n="wh_preset_wecom" onclick="whPreset('wecom')">一键填入 · 企微 40008</button>
+        </div>
       </div>
-      <div class="row">
+      <div class="row" style="margin-top:12px;align-items:flex-start;">
         <div class="field" style="flex:0 0 160px;"><label data-i18n="wh_kind">平台</label><select id="whKind"><option value="feishu" data-i18n="chan_feishu">飞书</option><option value="dingtalk" data-i18n="chan_dingtalk">钉钉</option><option value="wecom" data-i18n="chan_wecom">企业微信</option></select></div>
         <div class="field" style="flex:2 1 280px;"><label>Webhook URL (HTTPS)</label><input id="whUrl" class="mono" placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..."><div class="muted" style="font-size:12px;margin-top:4px;" data-i18n="wh_url_hint">官方域名：飞书 open.feishu.cn / Lark open.larksuite.com · 钉钉 oapi.dingtalk.com · 企微 qyapi.weixin.qq.com。留空点「零配置 Dry-Run 演练」即可先看完整请求体、HMAC-SHA256 签名与报错对照；仅真实发送需要填地址。</div></div>
       </div>
