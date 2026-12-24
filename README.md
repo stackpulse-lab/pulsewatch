@@ -64,8 +64,8 @@ PulseWatch 给 cron、systemd timer 和 CI 任务加一条「死了会叫你」�
 - **在线体检**：Cron / systemd `OnCalendar` 解析、未来触发预览、永不触发检测、
   Quartz `L/W/#` 显式报错、DST gap/overlap 提示；体检成功后直接给出「加一条心跳」入口，
   并把表达式预填到监控名，避免「体检通过就以为任务真的会跑」。
-- **免登录即用**：体检不需要注册；首页还提供 **免注册 24 小时临时心跳沙盒**（`POST /api/sandbox` → `curl /ping/try_...` → `GET /api/sandbox/<token>` 实时确认），先看到绿灯再决定是否创建 `pwk_` 工作区。
-- **Webhook 在线调试**：`/webhook-tester` 支持飞书 / Lark / 钉钉 / 企业微信群机器人，dry-run 本地计算 HMAC-SHA256 签名并返回请求预览、签名拆解与报错排查对照（不发外网），或真实发送测试消息并展示平台原始 `errcode`/`code` 与中文排查建议；页面内置「一键填入示例（飞书 19021 / 钉钉 310000 / 企微 40008）」让无现成 Webhook 的访客 3 秒体验，调试通过后可一键带入控制台告警通道或进入免费心跳沙盒；页尾附 5 条高意图 FAQ 与对应 `FAQPage` 结构化数据，未登录访客带入通道时会提示先创建免费工作区（预填内容保留）。
+- **免登录即用**：体检不需要注册；首页还提供 **免注册 24 小时临时心跳沙盒**（`POST /api/sandbox` → `curl /ping/try_...` → `GET /api/sandbox/<token>` 实时确认），建链成功后可直接点 **「⚡ 浏览器一键模拟发送首条心跳（无需终端）」** 立即触发 `POST /ping/<sandbox_token>`，1 秒内看到状态翻绿与心跳回执，并在绿灯下方紧接「免费注册保存 3 个监控位 / 早鸟 ¥9.9 首年 Pro」引导；原始 `curl` 命令保留并可一键复制。
+- **Webhook 在线调试**：`/webhook-tester` 支持飞书 / Lark / 钉钉 / 企业微信群机器人，`mode=dry_run` 且不填 URL 时进入 **零配置本地 Dry-Run 签名演练**（使用演示地址与演示加签密钥在内存中计算，返回 HTTP 200 演练态，不发外网），填入真实官方 URL 后可本地验签或真实发送测试消息并展示平台原始 `errcode`/`code` 与中文排查建议；前端在提交前对真实发送强制校验官方 HTTPS 域名并给出友好中文引导与示例，避免误点吃到生硬 400。页面内置「一键填入示例（飞书 19021 / 钉钉 310000 / 企微 40008）」让无现成 Webhook 的访客 3 秒体验，调试通过后可一键带入控制台告警通道或进入免费心跳沙盒；页尾附 5 条高意图 FAQ 与对应 `FAQPage` 结构化数据，未登录访客带入通道时会提示先创建免费工作区（预填内容保留）。
 - **.env 零上传脱敏**：`/env-sanitizer` 100% 在浏览器本地 JS 完成密钥检测与脱敏（不向服务端 POST 任何文本、不写日志、不落库、断网可用），内置一键示例覆盖阿里云 / 腾讯云 / DeepSeek / OpenAI / GitHub / 飞书 / 钉钉 / 企业微信 Webhook 与数据库连接串密码，输出可安全贴给 AI 的脱敏副本和可提交的 `.env.example`，并自然导流至 `pip install leakpulse` 与 PulseWatch 早鸟 Pro。
 - **实时徽章**：`/badge/<token>.svg`，无需登录，可直接嵌入 README。
 - **双语控制台**：中文 / English 一键切换，动态列表、空状态与操作按钮随语言重绘；
@@ -119,7 +119,7 @@ PulseWatch 给 cron、systemd timer 和 CI 任务加一条「死了会叫你」�
 | `GET /ping/<token>` · `POST /ping/<token>` | 上报心跳 | 200 `status=up`；未知 token 404；暂停 409 |
 | `GET /badge/<token>.svg` | SVG 状态徽章 | `no-store`；未知 token 显示 `UNKNOWN` |
 | `POST /api/cron-check` | 在线体检 | `{"kind":"cron|systemd","expr":"...","tz":"Asia/Shanghai","count":5}` |
-| `POST /api/webhook-test` | 免登录 Webhook 调试 | `{"kind":"feishu|dingtalk|wecom","url":"https://...","secret":"","text":"","mode":"dry_run|send"}`；无状态、不落库，返回掩码 URL、签名与排查建议 |
+| `POST /api/webhook-test` | 免登录 Webhook 调试 | `{"kind":"feishu|dingtalk|wecom","url":"https://...","secret":"","text":"","mode":"dry_run|send"}`；`dry_run` 可省略 `url` 进入零配置本地演练（返回 `rehearsal:true`，自动使用演示地址与演示加签密钥）；`send` 必须填官方 HTTPS URL；无状态、不落库，返回掩码 URL、签名与排查建议 |
 | `POST /api/sandbox` · `GET /api/sandbox/<token>` | 免注册临时心跳沙盒 | 24h TTL、内存态；`try_` 前缀 token 只接受 `/ping`，不建工作区 |
 | `POST /api/workspaces` | 创建免费工作区 | `{"email":"..."}` → 一次性 `workspace_key` |
 | `POST /api/login` · `/api/logout` | 恢复/退出控制台 | `{"workspace_key":"pwk_..."}` |
@@ -279,7 +279,7 @@ DST 影响的是「任务该在几点跑」，请用在线 Cron/systemd 体检�
 ## 开发与测试
 
 ```bash
-python3 run_tests.py     # 纯标准库 unittest，当前 133 个测试
+python3 run_tests.py     # 纯标准库 unittest，当前 136 个测试
 ```
 
 覆盖：License 签发/篡改/过期/缺密钥、免费 3 与 Pro 50 配额、项目归属、

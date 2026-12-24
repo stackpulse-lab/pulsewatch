@@ -97,6 +97,18 @@ ALLOWED_WEBHOOK_HOSTS = {
     "wecom": {"qyapi.weixin.qq.com"},
     "dingtalk": {"oapi.dingtalk.com"},
 }
+# Zero-config dry-run rehearsal targets: official demo hosts with placeholder
+# tokens and a demo signing key. Nothing is ever sent for dry_run.
+_DEMO_TOKEN = "demo-" + "dryrun"
+DEMO_WEBHOOK_URLS = {
+    "feishu": "https://open.feishu.cn/open-apis/bot/v2/hook/" + _DEMO_TOKEN,
+    "dingtalk": "https://oapi.dingtalk.com/robot/send?access_token=" + _DEMO_TOKEN,
+    "wecom": "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=" + _DEMO_TOKEN,
+}
+EMPTY_SEND_URL_ERROR = (
+    "真实发送需要填写官方 HTTPS Webhook URL（飞书 open.feishu.cn / Lark open.larksuite.com、"
+    "钉钉 oapi.dingtalk.com、企微 qyapi.weixin.qq.com）；没有现成地址可先用「零配置 Dry-Run 演练」"
+)
 BADGE_COLORS = {
     "up": "#22c55e",
     "new": "#38bdf8",
@@ -172,8 +184,11 @@ def _webhook_request_preview(
     }
 
 
-def _webhook_sign_breakdown(kind: str, secret: str, preview: Dict[str, Any]) -> Dict[str, Any]:
+def _webhook_sign_breakdown(
+    kind: str, secret: str, preview: Dict[str, Any], secret_source: str = ""
+) -> Dict[str, Any]:
     """Describe how the signature was derived without echoing the secret."""
+    source = secret_source or ("user" if secret else "none")
     if kind == "feishu":
         if secret:
             return {
@@ -183,6 +198,7 @@ def _webhook_sign_breakdown(kind: str, secret: str, preview: Dict[str, Any]) -> 
                 "timestamp": preview.get("timestamp"),
                 "timestamp_unit": "seconds",
                 "signed": True,
+                "secret_source": source,
             }
         return {
             "algorithm": "none",
@@ -191,6 +207,7 @@ def _webhook_sign_breakdown(kind: str, secret: str, preview: Dict[str, Any]) -> 
             "timestamp": preview.get("timestamp"),
             "timestamp_unit": "seconds",
             "signed": False,
+            "secret_source": "none",
         }
     if kind == "dingtalk":
         if secret:
@@ -201,6 +218,7 @@ def _webhook_sign_breakdown(kind: str, secret: str, preview: Dict[str, Any]) -> 
                 "timestamp": preview.get("timestamp"),
                 "timestamp_unit": "milliseconds",
                 "signed": True,
+                "secret_source": source,
             }
         return {
             "algorithm": "none",
@@ -209,6 +227,7 @@ def _webhook_sign_breakdown(kind: str, secret: str, preview: Dict[str, Any]) -> 
             "timestamp": preview.get("timestamp"),
             "timestamp_unit": "milliseconds",
             "signed": False,
+            "secret_source": "none",
         }
     return {
         "algorithm": "none",
@@ -217,6 +236,7 @@ def _webhook_sign_breakdown(kind: str, secret: str, preview: Dict[str, Any]) -> 
         "timestamp": None,
         "timestamp_unit": "none",
         "signed": False,
+        "secret_source": "none",
     }
 
 
@@ -231,8 +251,14 @@ def _webhook_advice(
     http_status: Optional[int] = None,
     exc_name: Optional[str] = None,
     dry_run: bool = False,
+    rehearsal: bool = False,
 ) -> List[str]:
     tips: List[str] = []
+    if rehearsal:
+        tips.append(
+            "当前为「零配置本地 Dry-Run 演练」：自动使用演示 Webhook 地址与演示加签密钥在内存中计算签名，"
+            "不会向平台或任何第三方发起网络请求；填入真实官方 Webhook URL 后可点「真实发送测试消息」。"
+        )
     if dry_run:
         tips.extend([
             "dry_run 仅在本机内存中计算签名并生成请求预览，不会向平台或任何第三方发起网络请求。",
@@ -437,13 +463,30 @@ class PulseWatchApp:
         mode = str(body.get("mode", "dry_run")).strip()
         if mode not in WEBHOOK_TEST_MODES:
             raise ValidationError("mode must be dry_run or send")
-        url = validate_webhook_url(kind, str(body.get("url", body.get("target_url", ""))))
+        raw_url = str(body.get("url", body.get("target_url", "")) or "").strip()
         secret = str(body.get("secret", "") or "").strip()
         if len(secret) > 256:
             raise ValidationError("secret too long (max 256 chars)")
         text = str(body.get("text", "") or "").strip() or "PulseWatch webhook test message"
         if len(text) > WEBHOOK_TEST_MAX_TEXT:
             raise ValidationError(f"text too long (max {WEBHOOK_TEST_MAX_TEXT} chars)")
+        if kind not in ALLOWED_WEBHOOK_HOSTS:
+            raise ValidationError("unsupported channel kind")
+
+        # Zero-config local rehearsal: dry_run with an empty URL uses an
+        # official demo host + demo signing key and returns HTTP 200. Live
+        # send still requires a real allowlisted official HTTPS URL.
+        rehearsal = mode == "dry_run" and not raw_url
+        secret_source = "user" if secret else "none"
+        if rehearsal:
+            url = DEMO_WEBHOOK_URLS[kind]
+            if not secret:
+                secret = "demo-" + "signing-key"
+                secret_source = "demo"
+        else:
+            if mode == "send" and not raw_url:
+                raise ValidationError(EMPTY_SEND_URL_ERROR)
+            url = validate_webhook_url(kind, raw_url)
         masked = mask_url(url)
         if mode == "dry_run":
             now = time.time()
@@ -453,17 +496,26 @@ class PulseWatchApp:
             payload = notifier.build_payload(text)
             endpoint = notifier.endpoint()
             preview = _webhook_request_preview(kind, url, secret, payload, endpoint)
-            return 200, {
+            dry_result: Dict[str, Any] = {
                 "ok": True,
                 "success": True,
                 "mode": "dry_run",
+                "rehearsal": rehearsal,
                 "channel": kind,
                 "masked_url": masked,
                 "request": preview,
-                "sign_breakdown": _webhook_sign_breakdown(kind, secret, preview),
+                "sign_breakdown": _webhook_sign_breakdown(
+                    kind, secret, preview, secret_source=secret_source if rehearsal else ""
+                ),
                 "error_guide": _webhook_error_guide(kind),
-                "troubleshooting": _webhook_advice(kind, dry_run=True),
+                "troubleshooting": _webhook_advice(kind, dry_run=True, rehearsal=rehearsal),
             }
+            if rehearsal:
+                dry_result["rehearsal_note"] = (
+                    "零配置本地 Dry-Run 演练：已使用演示 Webhook 地址与演示加签密钥（不会发送到外网），"
+                    "填入真实官方 Webhook 后可点「真实发送测试消息」验收。"
+                )
+            return 200, dry_result
 
         notifier = _make_webhook_test_notifier(kind, url, secret, opener=self.webhook_test_opener)
         payload = notifier.build_payload(text)
@@ -531,6 +583,7 @@ class PulseWatchApp:
             "ok": True,
             "success": success,
             "mode": "send",
+            "rehearsal": False,
             "channel": kind,
             "masked_url": masked,
             "http_status": status,

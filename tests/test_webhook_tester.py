@@ -83,12 +83,14 @@ globalThis.fetch = async (url, opts) => {
   }
   globalThis.__fetchBodies.push(body);
   if (mode === "dry" || mode === "send_ok") {
+    const rehearsal = body.mode === "dry_run" && !body.url;
     return {
       status: 200,
       json: async () => ({
         ok: true,
         success: true,
         mode: body.mode,
+        rehearsal: rehearsal,
         channel: body.kind,
         masked_url: "https://open.feishu.cn/***",
         http_status: body.mode === "send" ? 200 : null,
@@ -147,6 +149,38 @@ function assert(cond, msg) { if (!cond) { throw new Error(msg); } }
     assert(el("whResult").textContent.includes(code), "error guide code missing: " + code);
     assert(el("whCta").style.display === "block", "CTA must show after preset dry-run");
   }
+  // Zero-config rehearsal: empty URL + empty secret still hits the API and
+  // renders a local dry-run with CTA (no 400 dead-end).
+  el("whKind").value = "feishu";
+  el("whUrl").value = "";
+  el("whSecret").value = "";
+  el("whText").value = "";
+  const beforeRehearsal = globalThis.__fetchBodies.length;
+  await whRehearse();
+  assert(globalThis.__fetchBodies.length === beforeRehearsal + 1, "rehearsal must call /api/webhook-test");
+  const rehearseBody = globalThis.__fetchBodies[globalThis.__fetchBodies.length - 1];
+  assert(rehearseBody.mode === "dry_run" && rehearseBody.url === "", "rehearsal must send dry_run with empty url");
+  assert(el("whResult").textContent.includes("DRY RUN OK"), "rehearsal must render DRY RUN OK");
+  assert(el("whResult").textContent.includes("rehearsal"), "rehearsal note missing: " + el("whResult").textContent);
+  assert(el("whCta").style.display === "block", "CTA must show after rehearsal");
+
+  // Live send without a URL is blocked in the browser with a friendly guide
+  // instead of a raw HTTP 400.
+  const beforeBlocked = globalThis.__fetchBodies.length;
+  await runWhTest("send");
+  assert(globalThis.__fetchBodies.length === beforeBlocked, "empty send must not hit the API");
+  assert(el("whResult").textContent.includes("Cannot submit"), "friendly empty-send message missing: " + el("whResult").textContent);
+  assert(el("whResult").textContent.includes("Zero-config Dry-Run"), "empty-send guide missing");
+  assert(el("whCta").style.display === "none", "CTA must stay hidden on blocked send");
+
+  // Non-official host is blocked in the browser too (SSRF guard remains).
+  el("whUrl").value = "https://evil.example.com/hook";
+  const beforeEvil = globalThis.__fetchBodies.length;
+  await runWhTest("dry_run");
+  assert(globalThis.__fetchBodies.length === beforeEvil, "non-official host must not hit the API");
+  assert(el("whResult").textContent.includes("allowlist"), "host allowlist hint missing");
+  assert(el("whCta").style.display === "none", "CTA must stay hidden after blocked host");
+
   el("whKind").value = "feishu";
   el("whUrl").value = "https://open.feishu.cn/open-apis/bot/v2/hook/TOKEN123";
   el("whSecret").value = "SECdemo";
@@ -420,6 +454,81 @@ class WebhookTesterApiTests(unittest.TestCase):
         self.assertFalse(data["sign_breakdown"]["signed"])
         self.assertTrue(any(item["code"] == "40008" for item in data["error_guide"]))
 
+    def test_dry_run_zero_config_rehearsal_without_url(self):
+        calls = []
+
+        def opener(url, data, timeout):
+            calls.append((url, data, timeout))
+            raise AssertionError("rehearsal dry-run must not make network requests")
+
+        self.app.webhook_test_opener = opener
+        before = self._table_counts()
+        files_before = sorted(os.listdir(self.tmpdir.name))
+        for idx, kind in enumerate(("feishu", "dingtalk", "wecom")):
+            code, _, raw = self.req(
+                "POST",
+                "/api/webhook-test",
+                {"kind": kind, "mode": "dry_run"},
+                headers={"CF-Connecting-IP": f"203.0.113.{90 + idx}"},
+            )
+            self.assertEqual(code, 200, kind)
+            text = raw.decode("utf-8")
+            data = json.loads(text)
+            self.assertTrue(data["ok"], kind)
+            self.assertTrue(data["success"], kind)
+            self.assertEqual(data["mode"], "dry_run", kind)
+            self.assertTrue(data["rehearsal"], kind)
+            self.assertEqual(data["channel"], kind)
+            self.assertIn("rehearsal_note", data)
+            # Never echoes the demo signing key or an unmasked URL token.
+            self.assertNotIn("demo-signing-key", text)
+            self.assertNotIn("demo-dry-run", text)
+            self.assertTrue(data["masked_url"].endswith("/***"), data["masked_url"])
+            req = data["request"]
+            self.assertEqual(req["method"], "POST")
+            self.assertEqual(req["body"]["msgtype"] if kind != "feishu" else req["body"]["msg_type"], "text")
+            self.assertEqual(data["sign_breakdown"]["secret_source"], "demo" if kind != "wecom" else "none")
+            if kind in ("feishu", "dingtalk"):
+                self.assertEqual(data["sign_breakdown"]["algorithm"], "HMAC-SHA256")
+                self.assertTrue(data["sign_breakdown"]["signed"])
+                query = urllib.parse.parse_qs(req["signed_query"])
+                self.assertIn("timestamp", query)
+                self.assertIn("sign", query)
+                self.assertEqual(query["sign"][0], req["sign"])
+                if kind == "feishu":
+                    self.assertEqual(data["sign_breakdown"]["timestamp_unit"], "seconds")
+                    expected = base64.b64encode(
+                        hmac.new(f"{query['timestamp'][0]}\ndemo-signing-key".encode("utf-8"), b"", hashlib.sha256).digest()
+                    ).decode()
+                else:
+                    self.assertEqual(data["sign_breakdown"]["timestamp_unit"], "milliseconds")
+                    expected = base64.b64encode(
+                        hmac.new(b"demo-signing-key", f"{query['timestamp'][0]}\ndemo-signing-key".encode("utf-8"), hashlib.sha256).digest()
+                    ).decode()
+                self.assertEqual(query["sign"][0], expected)
+            else:
+                self.assertEqual(data["sign_breakdown"]["algorithm"], "none")
+                self.assertEqual(data["sign_breakdown"]["key"], "URL query ?key=...")
+            self.assertTrue(data["error_guide"])
+            self.assertTrue(any("零配置" in item for item in data["troubleshooting"]))
+        self.assertEqual(calls, [])
+        self.assertEqual(before, self._table_counts())
+        self.assertEqual(sorted(os.listdir(self.tmpdir.name)), files_before)
+
+        # Live send still requires a real allowlisted official URL, with a
+        # friendly Chinese error instead of a bare validation failure.
+        code, _, raw = self.req(
+            "POST",
+            "/api/webhook-test",
+            {"kind": "feishu", "mode": "send"},
+            headers={"CF-Connecting-IP": "203.0.113.95"},
+        )
+        self.assertEqual(code, 400)
+        data = json.loads(raw)
+        self.assertFalse(data["ok"])
+        self.assertIn("真实发送需要填写官方 HTTPS Webhook URL", data["error"])
+        self.assertIn("零配置 Dry-Run", data["error"])
+
     def test_ssrf_whitelist_rejects_non_official_and_plain_http(self):
         bad_cases = [
             ("feishu", "https://evil.example.com/hook"),
@@ -638,12 +747,21 @@ class WebhookTesterPageTests(unittest.TestCase):
             'id="whSecret"',
             'id="whText"',
             'id="whDryBtn"',
+            'id="whRehearseBtn"',
             'id="whSendBtn"',
             'id="whCopyBtn"',
             'id="whResult"',
             'id="whCta"',
             'id="whConnectBtn"',
             'id="whPresets"',
+            'id="sbSimBtn"',
+            'id="sbUpBox"',
+            'id="sbSaveBtn"',
+            'id="sbProLink"',
+            '⚡ 零配置 Dry-Run 签名演练（无需填 URL）',
+            '⚡ 浏览器一键模拟发送首条心跳（无需终端）',
+            'data-i18n="wh_url_hint"',
+            'data-i18n="sb_up_h"',
             'id="whPresetFeishu"',
             'id="whPresetDingtalk"',
             'id="whPresetWecom"',

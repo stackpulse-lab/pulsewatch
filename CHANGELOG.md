@@ -44,6 +44,17 @@ the project adheres to [Semantic Versioning](https://semver.org/).
 - Complete English translations for the console and pricing tabs, and automatic
   language detection for non-Chinese browsers (`?lang=en` still wins).
 - GitHub Actions CI matrix on Python 3.9–3.13.
+- Zero-signup sandbox now has a prominent one-click "⚡ Send first heartbeat"
+  browser button (`POST /ping/<sandbox_token>`) that turns the temporary URL
+  green in ~1s and reveals the "register free for 3 slots / Early Bird ¥9.9
+  first-year Pro" guide right below the receipt, while keeping the copyable
+  `curl` command.
+- `/webhook-tester` zero-config local Dry-Run rehearsal: `POST /api/webhook-test`
+  with `mode=dry_run` and no URL returns HTTP 200 (`rehearsal: true`) using an
+  official demo host and demo signing key (Feishu/DingTalk HMAC-SHA256 or WeCom
+  query key) without any outbound request. Live `send` still requires an
+  allowlisted official HTTPS URL, and the browser validates the URL first with
+  friendly Chinese guidance instead of surfacing a raw 400.
 
 ### Fixed
 
